@@ -150,7 +150,9 @@ docker compose up -d
 # App (frontend + API): http://localhost:3001
 # DB:                   localhost:5432
 ```
-Vite runs as Express middleware (`middlewareMode: true`) inside the server process — there is no separate frontend container or port. This was a deliberate architecture change after the initial scaffold.
+**Dev only:** Vite runs as Express middleware (`middlewareMode: true`) inside the server process (`server/src/app.ts`, `NODE_ENV !== 'production'` branch) — there is no separate frontend container or port. This was a deliberate architecture change after the initial scaffold, made so `docker compose up -d` gives hot-reload for both frontend and backend from one container on one exposed port (Vite's own HMR WebSocket is attached to the same `httpServer` for this reason).
+
+**Production is a plain static build**, not middleware mode: `vite build` runs at Docker build time (`server/Dockerfile.prod`), producing `client/dist`, which Express serves via `express.static` + an SPA fallback (`server/src/app.ts`, `NODE_ENV === 'production'` branch). Don't infer hosting constraints (e.g. "needs a Node process to run Vite") from the dev-mode middleware setup — production has no runtime dependency on Vite at all beyond serving pre-built static files.
 
 **After `prisma db push`, restart the server container** (`docker compose restart server`). `tsx watch` hot-reload caches the Prisma client module and does not reload native modules on file changes. Without a restart, new schema columns return `undefined` and silently fall through to their defaults (e.g. `darkMode` always reads `false`).
 
