@@ -250,3 +250,5 @@ docker compose -f docker-compose.prod.yaml exec server sh -c "NODE_ENV=developme
 - [Pickup display](docs/manual/04-pickup.md) — `/pickup`
 - [Management screen](docs/manual/05-management.md) — `/management`
 - [Cross-cutting behaviours](docs/manual/06-cross-cutting.md) — language, dark mode, order numbers, real-time
+
+<!-- Claude repo access test: do not merge -->
