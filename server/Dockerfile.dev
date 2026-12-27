@@ -20,6 +20,13 @@ RUN npm install
 COPY server/prisma ./server/prisma
 RUN npm run db:generate --workspace=server
 
+# @coffee/shared exports ./dist/index.js at runtime (see packages/shared/package.json), so it must be
+# compiled into the image. Its src is bind-mounted in compose, but dist is not: after editing
+# packages/shared/src, rebuild the image (docker compose build server) to refresh dist.
+COPY packages/shared/src ./packages/shared/src
+COPY packages/shared/tsconfig.json ./packages/shared/tsconfig.json
+RUN npm run build --workspace=@coffee/shared
+
 # Source code is bind-mounted at runtime for hot reload (see docker-compose.yaml volumes).
 # prisma db push syncs the schema to the DB on every container start (no-op if schema unchanged).
 # nodemon --legacy-watch enables chokidar polling, which is required on Windows Docker
