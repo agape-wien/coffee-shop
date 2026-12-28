@@ -50,15 +50,17 @@ Source of truth: `server/prisma/schema.prisma`
 
 | Table | Purpose |
 |-------|---------|
-| `OptionGroup` | `name`/`nameDe`/`nameRo`, `rule` (`SINGLE` = pick one, `MULTI` = pick any), `sortOrder`, `archivedAt` |
-| `Option` | belongs to a group; names, `sortOrder`, `available` (false = sold out), `archivedAt`, stock effects `replacesMilk` and `extraEspresso` |
+| `OptionGroup` | `name`/`nameDe`/`nameRo`, `rule` (`SINGLE` = pick one, `MULTI` = pick any), `sortOrder`, `archivedAt`, milk effect `replacesMilk` |
+| `Option` | belongs to a group; names, `sortOrder`, `available` (false = sold out), `archivedAt`, stock effect `extraEspresso` |
 | `CategoryOptionGroup` | switches a group on for a category |
 | `MenuItemExcludedGroup` | one drink opts out of a category group (exclusion only, no per-drink additions) |
 | `OrderItemOption` | chosen options of an order line, by ID |
 
 - **No hard delete, no name snapshot.** Order responses resolve names from the current rows, so renames apply to old orders and archived options keep resolving. The DB refuses to delete a referenced option.
 - **One resolver.** `getDrinkOptionGroups()` in `@coffee/shared` answers "which groups does this drink show" for the dialog and for order validation.
-- **Effect lock.** `replacesMilk` / `extraEspresso` cannot change while any order references the option. Bulk-deleting those orders unlocks it again. Effects are stored only; no summary reads them yet.
+- **Milk group.** Every option of a `replacesMilk` group is a milk type. Only `SINGLE` groups can be one, and a drink gets at most one: `withSingleMilkGroup()` (`services/milk.service.ts`) re-checks all drinks inside the writing transaction and rolls back with `409 MILK_CONFLICT`. `hideOnConflict: <groupId>` excludes that group on the conflicting drinks in the same transaction.
+- **Effect lock.** `OptionGroup.replacesMilk` cannot change once any option of the group is on an order; `Option.extraEspresso` cannot change once that option is. Options cannot move between groups. Bulk-deleting the orders unlocks again. Effects are stored only; no summary reads them yet.
+- **Positions.** `sortOrder` of groups and options is server-assigned. Each create, reorder, archive and unarchive renumbers the active entries 1..n in a serializable transaction (retried on write conflicts).
 - Deleting a category or item cascades to its group assignments / exclusions.
 
 ### Core tables
@@ -218,9 +220,11 @@ PATCH  /api/v1/management/items/:id/availability   { available: boolean }
 # categories accept optionGroupIds[], items accept excludedGroupIds[]
 GET    /api/v1/management/option-groups                  Includes archived; options carry `locked`
 POST   /api/v1/management/option-groups
-PUT    /api/v1/management/option-groups/:id
+PUT    /api/v1/management/option-groups/order            { ids } all active groups; 409 STALE_ORDER
+PUT    /api/v1/management/option-groups/:id              409 EFFECT_LOCKED / MILK_CONFLICT
 PATCH  /api/v1/management/option-groups/:id/archive      { archived: boolean }
 POST   /api/v1/management/option-groups/:id/options
+PUT    /api/v1/management/option-groups/:id/options/order { ids } all active options; 409 STALE_ORDER
 PUT    /api/v1/management/options/:id                    409 EFFECT_LOCKED once ordered
 PATCH  /api/v1/management/options/:id/availability       { available: boolean }
 PATCH  /api/v1/management/options/:id/archive            { archived: boolean }

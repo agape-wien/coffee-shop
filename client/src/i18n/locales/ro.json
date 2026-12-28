@@ -237,9 +237,8 @@
       "rule": "Regulă de selecție",
       "pickOne": "Alege una",
       "pickAny": "Alege oricâte",
-      "sortOrder": "Ordine",
       "effects": "Efect asupra stocului (opțional)",
-      "replacesMilk": "Înlocuiește tipul de lapte",
+      "replacesMilk": "Grupă de lapte: fiecare opțiune de aici este un tip de lapte care înlocuiește laptele băuturii",
       "extraEspresso": "Porții de espresso în plus",
       "effectsLocked": "Opțiunea a fost deja comandată, efectul asupra stocului nu mai poate fi modificat.",
       "available": "Disponibil",
@@ -251,7 +250,16 @@
       "usedBy": "Folosit de: {{categories}}",
       "unused": "Nu este activată pentru nicio categorie. Activează din fila \"Meniu\", la \"Editare categorie\".",
       "noGroups": "Nu există încă grupe de opțiuni.",
-      "saveFailed": "Salvarea a eșuat"
+      "saveFailed": "Salvarea a eșuat",
+      "reorder": "Mută: {{name}}",
+      "milkGroup": "Grupă de lapte",
+      "milkLocked": "O opțiune din această grupă a fost deja comandată, setarea pentru lapte nu mai poate fi modificată.",
+      "staleOrder": "Lista s-a modificat între timp. Încearcă din nou."
+    },
+    "milk": {
+      "conflict": "O băutură poate avea o singură grupă de lapte. Acestea ar avea două: {{drinks}}.",
+      "hideOn": "Salvează și ascunde \"{{group}}\" la aceste băuturi",
+      "untickOne": "Debifează una dintre grupele de lapte la acest produs."
     }
   }
 }

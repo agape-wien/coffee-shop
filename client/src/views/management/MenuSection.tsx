@@ -34,11 +34,12 @@ import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
 import AddIcon from '@mui/icons-material/Add'
-import { localizedName, type ManagedOptionGroup } from '@coffee/shared'
+import { localizedName, type ManagedOptionGroup, type MilkConflict } from '@coffee/shared'
 import DeleteForeverIcon from '@mui/icons-material/DeleteForever'
 import EditIcon from '@mui/icons-material/Edit'
 import { apiFetch } from './apiHelper.js'
 import GroupCheckboxes from './GroupCheckboxes.js'
+import MilkConflictAlert from './MilkConflictAlert.js'
 
 interface Category {
   id: string
@@ -86,6 +87,8 @@ export default function MenuSection({ token }: { token: string }) {
   const [optionGroups, setOptionGroups] = useState<ManagedOptionGroup[]>([])
   // Includes assignments to archived groups, which have no checkbox, so saving keeps them.
   const [catGroups, setCatGroups] = useState<string[]>([])
+  // Why the server refused the category or item dialog's last save.
+  const [saveError, setSaveError] = useState<{ message?: string; milk?: MilkConflict }>({})
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -135,6 +138,7 @@ export default function MenuSection({ token }: { token: string }) {
     setCatName('')
     setCatSort('1')
     setCatGroups([])
+    setSaveError({})
     setCatDialog({ open: true, editing: null })
   }
 
@@ -142,21 +146,34 @@ export default function MenuSection({ token }: { token: string }) {
     setCatName(cat.name)
     setCatSort(String(cat.sortOrder))
     setCatGroups(cat.optionGroupIds)
+    setSaveError({})
     setCatDialog({ open: true, editing: cat })
   }
 
-  const saveCategory = async () => {
-    const body = { name: catName.trim(), sortOrder: parseInt(catSort, 10) || 0, optionGroupIds: catGroups }
-    if (!body.name) return
-    if (catDialog.editing) {
-      await apiFetch(token, `/api/v1/management/categories/${catDialog.editing.id}`, {
-        method: 'PUT', body: JSON.stringify(body),
-      })
-    } else {
-      await apiFetch(token, '/api/v1/management/categories', {
-        method: 'POST', body: JSON.stringify(body),
-      })
+  // True on success. Otherwise the reason is kept for the open dialog.
+  const checkSaved = async (res: Response): Promise<boolean> => {
+    if (res.ok) {
+      setSaveError({})
+      return true
     }
+    const json = await res.json() as { error?: string; code?: string; details?: MilkConflict }
+    setSaveError(json.code === 'MILK_CONFLICT'
+      ? { milk: json.details }
+      : { message: json.error ?? t('management.options.saveFailed') })
+    return false
+  }
+
+  const saveCategory = async (hideOnConflict?: string) => {
+    const body = { name: catName.trim(), sortOrder: parseInt(catSort, 10) || 0, optionGroupIds: catGroups, hideOnConflict }
+    if (!body.name) return
+    const res = catDialog.editing
+      ? await apiFetch(token, `/api/v1/management/categories/${catDialog.editing.id}`, {
+          method: 'PUT', body: JSON.stringify(body),
+        })
+      : await apiFetch(token, '/api/v1/management/categories', {
+          method: 'POST', body: JSON.stringify(body),
+        })
+    if (!await checkSaved(res)) return
     setCatDialog({ open: false, editing: null })
     void load()
   }
@@ -189,6 +206,7 @@ export default function MenuSection({ token }: { token: string }) {
   // ── Item actions ──
 
   const openAddItem = (categoryId: string) => {
+    setSaveError({})
     setItemForm({ ...EMPTY_ITEM, categoryId, sortOrder: 1 })
     setItemTranslations({ de: { description: '', composition: '' }, ro: { description: '', composition: '' } })
     setImageMode('url')
@@ -196,6 +214,7 @@ export default function MenuSection({ token }: { token: string }) {
   }
 
   const openEditItem = (item: Item) => {
+    setSaveError({})
     setItemForm({ ...item })
     const trMap: TranslationMap = { de: { description: '', composition: '' }, ro: { description: '', composition: '' } }
     for (const tr of item.translations) {
@@ -236,14 +255,16 @@ export default function MenuSection({ token }: { token: string }) {
     }
     let itemId: string
     if (itemDialog.editing) {
-      await apiFetch(token, `/api/v1/management/items/${itemDialog.editing.id}`, {
+      const res = await apiFetch(token, `/api/v1/management/items/${itemDialog.editing.id}`, {
         method: 'PUT', body: JSON.stringify(body),
       })
+      if (!await checkSaved(res)) return
       itemId = itemDialog.editing.id
     } else {
       const res = await apiFetch(token, '/api/v1/management/items', {
         method: 'POST', body: JSON.stringify(body),
       })
+      if (!await checkSaved(res)) return
       const json = await res.json() as { data?: { id: string } }
       itemId = json.data?.id ?? ''
     }
@@ -395,6 +416,8 @@ export default function MenuSection({ token }: { token: string }) {
             isChecked={(id) => catGroups.includes(id)}
             onToggle={(id, checked) => setCatGroups((ids) => checked ? [...ids, id] : ids.filter((x) => x !== id))}
           />
+          {saveError.message && <Alert severity="error">{saveError.message}</Alert>}
+          {saveError.milk && <MilkConflictAlert conflict={saveError.milk} onHide={(id) => void saveCategory(id)} />}
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setCatDialog({ open: false, editing: null })}>{t('common.cancel')}</Button>
@@ -502,6 +525,9 @@ export default function MenuSection({ token }: { token: string }) {
               }))}
             />
           )}
+
+          {saveError.message && <Alert severity="error">{saveError.message}</Alert>}
+          {saveError.milk && <MilkConflictAlert conflict={saveError.milk} />}
 
           <Divider />
           <Typography variant="subtitle2" color="text.secondary">{t('management.menu.translations')}</Typography>

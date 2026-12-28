@@ -95,14 +95,18 @@ Translations are saved after the main item is saved. If both fields for a langua
 
 Predefined choices for drinks, such as milk types or an extra shot.
 
-**Groups** have a name and a selection rule: **Pick one** (Milk, Temperature) or **Pick any** (Extras). **Options** belong to a group. Names are required in English; German and Romanian are optional and fall back to English. Sort order controls the order on screen; equal numbers sort by name.
+**Groups** have a name and a selection rule: **Pick one** (Milk, Temperature) or **Pick any** (Extras). **Options** belong to a group. Names are required in English; German and Romanian are optional and fall back to English.
+
+**Order:** drag the handle (six dots) to move a group, or an option within its group; this works with mouse and finger. With a keyboard: focus the handle, press Space, move with the arrow keys, press Space again. The order applies to the ordering screens immediately. New entries, and entries taken out of the archive, go to the end.
 
 A group appears on the order screen only after it is switched on for a category (Menu tab → Edit category) and has at least one option. Each group shows which categories use it.
+
+**Milk group:** a "pick one" group can be marked as a milk group. Every option in it then counts as a milk type that replaces the drink's normal milk (oat, soy, lactose-free). Keep choices that are not a kind of milk, such as cold or hot, in another group. A drink can have only **one** milk group. If a change would give drinks two, it is refused and lists them; in the category and option screens you can apply it and hide one of the two groups on those drinks, and in the item dialog you untick one.
 
 - **Sold out** (the switch on an option): temporary. The button stays visible but greyed out.
 - **Archive / Unarchive**: for groups and options no longer offered. Archived entries disappear from ordering, are listed here when **Show archived** is on, and old orders still show them. Nothing is ever deleted.
 - **Renaming** is for wording only and also changes what old orders show. For a different product, archive the old option and create a new one.
-- **Stock effect** (optional): "Replaces the milk type" and "Extra espresso portions". These are recorded but not yet used in the order summary. They can no longer be changed once the option has been ordered.
+- **Stock effect** (recorded, not yet used in the order summary): **Extra espresso portions** on an option is how many shots the choice adds on top of the drink's own (1 for "Extra shot"); the milk setting sits on the group. Both can no longer be changed once ordered.
 
 ---
 
@@ -256,7 +260,9 @@ A text field for the base URL used when generating QR codes in the Tables tab. L
 | Log in with wrong password | Inline error shown; no navigation |
 | Mark an option sold out | Greyed out on open ordering screens immediately |
 | Archive an option | Gone from ordering; still shown on old orders |
-| Edit the stock effect of an ordered option | Fields disabled |
+| Edit the stock effect of an ordered option or group | Field disabled |
+| Drag an option above another | New order on open ordering screens immediately |
+| Switch a second milk group on for a category with drinks | Refused, drinks listed |
 | Untick a group on a drink | That drink no longer offers it; others in the category do |
 | Toggle item availability off | Item disappears from ordering screen immediately |
 | Toggle item availability on | Item reappears on ordering screen immediately |

@@ -103,6 +103,9 @@ model OptionGroup {
   rule       SelectionRule
   sortOrder  Int                     @default(1)
   archivedAt DateTime?
+  // Milk group: every option in it is a milk type that replaces the drink's milk. Only allowed
+  // for SINGLE groups, at most one per drink, and frozen once any of its options was ordered.
+  replacesMilk Boolean               @default(false)
   options    Option[]
   categories CategoryOptionGroup[]
   exclusions MenuItemExcludedGroup[]
@@ -114,8 +117,8 @@ enum SelectionRule {
   MULTI
 }
 
-// replacesMilk / extraEspresso are stock effects. They are immutable once the option has been
-// ordered (enforced in the management API), so past orders keep their meaning.
+// extraEspresso is a stock effect. It is immutable once the option has been ordered (enforced
+// in the management API), so past orders keep their meaning. The milk effect sits on the group.
 model Option {
   id            String            @id @default(cuid())
   groupId       String
@@ -126,7 +129,6 @@ model Option {
   sortOrder     Int               @default(1)
   available     Boolean           @default(true) // false = temporarily sold out
   archivedAt    DateTime?
-  replacesMilk  Boolean           @default(false) // this option's milk replaces the drink's milk
   extraEspresso Float             @default(0) // added espresso portions, same unit as MenuItem.ee
   orderItems    OrderItemOption[]
 }

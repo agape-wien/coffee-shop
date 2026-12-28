@@ -9,7 +9,7 @@
 //   - Categories: rejected with 409 if the category still has items.
 //   - Tables: rejected with 409 if the table has any orders (FK integrity + history).
 //   - The Bar table (id='bar') cannot be deleted — it is a system constant.
-import { Router } from 'express'
+import { Router, type Response } from 'express'
 import { z } from 'zod'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
@@ -21,6 +21,7 @@ import prisma from '../lib/prisma.js'
 import * as orderService from '../services/order.service.js'
 import { getMenuSnapshot } from '../services/menu.service.js'
 import { registerOptionRoutes } from './options.js'
+import { MilkConflictError, withSingleMilkGroup } from '../services/milk.service.js'
 import { requireAuth } from '../middleware/auth.js'
 import { setLanguage, setPickupLanguage, getQrBaseUrl, setQrBaseUrl, setDarkMode, setShowDescription, setShowComposition, setShowImage, setFontSizes } from '../lib/adminConfig.js'
 
@@ -35,6 +36,8 @@ const CategoryUpdateSchema = z.object({
   sortOrder: z.number().int().min(0).optional(),
   // Replaces the whole set of switched-on groups. Omit to leave it unchanged.
   optionGroupIds: z.array(z.string().min(1)).optional(),
+  // A milk group to exclude on drinks that would otherwise get two (see milk.service).
+  hideOnConflict: z.string().optional(),
 })
 
 const ItemCreateSchema = z.object({
@@ -113,6 +116,12 @@ const withOptions = <O extends { items: { options: Parameters<typeof orderServic
   items: order.items.map((item) => ({ ...item, options: orderService.mapOrderOptions(item.options) })),
 })
 
+const sendMilkConflict = (res: Response, err: unknown): boolean => {
+  if (!(err instanceof MilkConflictError)) return false
+  res.status(409).json({ error: err.message, code: 'MILK_CONFLICT', details: err.details })
+  return true
+}
+
 export function createManagementRouter(io: IoServer<ClientToServerEvents, ServerToClientEvents>) {
   const router = Router()
   router.use(requireAuth)
@@ -176,19 +185,23 @@ export function createManagementRouter(io: IoServer<ClientToServerEvents, Server
       return
     }
     try {
-      const { optionGroupIds, ...data } = result.data
-      const category = await prisma.category.update({
-        where: { id: req.params.id },
-        data: {
-          ...data,
-          ...(optionGroupIds && {
-            optionGroups: { deleteMany: {}, create: optionGroupIds.map((groupId) => ({ groupId })) },
-          }),
-        },
-      })
+      const { optionGroupIds, hideOnConflict, ...data } = result.data
+      const category = await withSingleMilkGroup(
+        (tx) => tx.category.update({
+          where: { id: req.params.id },
+          data: {
+            ...data,
+            ...(optionGroupIds && {
+              optionGroups: { deleteMany: {}, create: optionGroupIds.map((groupId) => ({ groupId })) },
+            }),
+          },
+        }),
+        hideOnConflict,
+      )
       await broadcastMenuUpdate(io)
       res.json({ data: category })
-    } catch {
+    } catch (err) {
+      if (sendMilkConflict(res, err)) return
       res.status(404).json({ error: 'Category not found', code: 'NOT_FOUND' })
     }
   })
@@ -238,12 +251,13 @@ export function createManagementRouter(io: IoServer<ClientToServerEvents, Server
     }
     try {
       const { excludedGroupIds, ...data } = result.data
-      const item = await prisma.menuItem.create({
+      const item = await withSingleMilkGroup((tx) => tx.menuItem.create({
         data: { ...data, excludedGroups: { create: (excludedGroupIds ?? []).map((groupId) => ({ groupId })) } },
-      })
+      }))
       await broadcastMenuUpdate(io)
       res.status(201).json({ data: item })
-    } catch {
+    } catch (err) {
+      if (sendMilkConflict(res, err)) return
       res.status(500).json({ error: 'Internal error', code: 'DB_ERROR' })
     }
   })
@@ -256,7 +270,7 @@ export function createManagementRouter(io: IoServer<ClientToServerEvents, Server
     }
     try {
       const { excludedGroupIds, ...data } = result.data
-      const item = await prisma.menuItem.update({
+      const item = await withSingleMilkGroup((tx) => tx.menuItem.update({
         where: { id: req.params.id },
         data: {
           ...data,
@@ -264,10 +278,11 @@ export function createManagementRouter(io: IoServer<ClientToServerEvents, Server
             excludedGroups: { deleteMany: {}, create: excludedGroupIds.map((groupId) => ({ groupId })) },
           }),
         },
-      })
+      }))
       await broadcastMenuUpdate(io)
       res.json({ data: item })
-    } catch {
+    } catch (err) {
+      if (sendMilkConflict(res, err)) return
       res.status(404).json({ error: 'Item not found', code: 'NOT_FOUND' })
     }
   })

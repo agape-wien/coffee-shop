@@ -19,6 +19,7 @@ export async function getOptionGroups(): Promise<ManagedOptionGroup[]> {
     ...group,
     archived: archivedAt !== null,
     categoryIds: categories.map((c) => c.categoryId),
+    locked: options.some((o) => o._count.orderItems > 0),
     options: options.map(({ archivedAt: optionArchivedAt, _count, ...option }) => ({
       ...option,
       archived: optionArchivedAt !== null,
@@ -59,7 +60,7 @@ export async function getMenuSnapshot(): Promise<MenuSnapshot> {
     })),
     optionGroups: groups
       .filter((g) => !g.archived)
-      .map(({ categoryIds: _categoryIds, ...g }) => ({
+      .map(({ categoryIds: _categoryIds, locked: _groupLocked, ...g }) => ({
         ...g,
         options: g.options.filter((o) => !o.archived).map(({ locked: _locked, ...o }) => o),
       })),

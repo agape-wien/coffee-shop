@@ -235,9 +235,8 @@
       "rule": "Selection rule",
       "pickOne": "Pick one",
       "pickAny": "Pick any",
-      "sortOrder": "Sort order",
       "effects": "Stock effect (optional)",
-      "replacesMilk": "Replaces the milk type",
+      "replacesMilk": "Milk group: every option here is a milk type that replaces the drink's milk",
       "extraEspresso": "Extra espresso portions",
       "effectsLocked": "This option has been ordered, so its stock effect can no longer change.",
       "available": "Available",
@@ -249,7 +248,16 @@
       "usedBy": "Used by: {{categories}}",
       "unused": "Not switched on for any category. Do this in the Menu tab, under \"Edit category\".",
       "noGroups": "No option groups yet.",
-      "saveFailed": "Saving failed"
+      "saveFailed": "Saving failed",
+      "reorder": "Reorder: {{name}}",
+      "milkGroup": "Milk group",
+      "milkLocked": "An option of this group has been ordered, so the milk setting can no longer change.",
+      "staleOrder": "The list changed in the meantime. Please try again."
+    },
+    "milk": {
+      "conflict": "A drink can have only one milk group. These would get two: {{drinks}}.",
+      "hideOn": "Save, and hide \"{{group}}\" on these drinks",
+      "untickOne": "Untick one of the milk groups for this item."
     }
   }
 }

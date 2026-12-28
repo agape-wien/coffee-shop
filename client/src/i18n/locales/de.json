@@ -235,9 +235,8 @@
       "rule": "Auswahlregel",
       "pickOne": "Eine auswählen",
       "pickAny": "Beliebig viele",
-      "sortOrder": "Reihenfolge",
       "effects": "Lagerwirkung (optional)",
-      "replacesMilk": "Ersetzt die Milchsorte",
+      "replacesMilk": "Milchgruppe: jede Option hier ist eine Milchsorte, die die Milch des Getränks ersetzt",
       "extraEspresso": "Zusätzliche Espresso-Portionen",
       "effectsLocked": "Diese Option wurde schon bestellt, die Lagerwirkung kann nicht mehr geändert werden.",
       "available": "Verfügbar",
@@ -249,7 +248,16 @@
       "usedBy": "Verwendet von: {{categories}}",
       "unused": "Für keine Kategorie eingeschaltet. Das geht im Tab \"Speisekarte\" unter \"Kategorie bearbeiten\".",
       "noGroups": "Noch keine Optionsgruppen.",
-      "saveFailed": "Speichern fehlgeschlagen"
+      "saveFailed": "Speichern fehlgeschlagen",
+      "reorder": "Verschieben: {{name}}",
+      "milkGroup": "Milchgruppe",
+      "milkLocked": "Eine Option dieser Gruppe wurde schon bestellt, die Milcheinstellung kann nicht mehr geändert werden.",
+      "staleOrder": "Die Liste wurde inzwischen geändert. Bitte erneut versuchen."
+    },
+    "milk": {
+      "conflict": "Ein Getränk kann nur eine Milchgruppe haben. Diese hätten zwei: {{drinks}}.",
+      "hideOn": "Speichern und \"{{group}}\" bei diesen Getränken ausblenden",
+      "untickOne": "Bitte bei diesem Artikel eine der Milchgruppen abwählen."
     }
   }
 }

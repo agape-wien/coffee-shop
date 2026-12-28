@@ -307,6 +307,8 @@ function CartLineItem({ line: l, onQuantity, onCustomize }: CartLineItemProps) {
   const [open, setOpen] = useState(false)
   const groups = useDrinkOptions(l.menuItem.id)
   const live = new Map(groups.flatMap((g) => g.options).map((o) => [o.id, o]))
+  const liveIds = [...live.keys()]
+  const position = (id: string) => liveIds.indexOf(id)
 
   return (
     <>
@@ -344,7 +346,8 @@ function CartLineItem({ line: l, onQuantity, onCustomize }: CartLineItemProps) {
         </Box>
         {(l.options.length > 0 || l.notes) && (
           <Box onClick={() => setOpen(true)} sx={{ cursor: 'pointer', mt: 0.25 }}>
-            {l.options.map((o) => {
+            {/* Listed in the current menu order, so a reorder in management shows here too. */}
+            {[...l.options].sort((a, b) => position(a.id) - position(b.id)).map((o) => {
               const current = live.get(o.id)
               const problem = !current ? t('order.unavailable') : !current.available ? t('order.soldOut') : null
               return (

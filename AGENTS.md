@@ -84,6 +84,8 @@ Pressing a menu card increments the accumulator line: the `CartLine` for that it
 ### Drink options
 Predefined modifiers live in option groups (`SINGLE` = pick one, `MULTI` = pick any), switched on per category; a drink can only opt out of a group. Which groups a drink shows is decided **only** by `getDrinkOptionGroups()` in `packages/shared/src/options.ts` (client dialog and server validation both use it). Groups and options are archived, never deleted: order lines reference them by ID with no name snapshot.
 
+A drink has at most one **milk group** (`OptionGroup.replacesMilk`, `SINGLE` only). Any management write that changes which groups a drink shows must run inside `withSingleMilkGroup()`. `sortOrder` of groups and options is assigned by the server (unique among active entries, changed by drag and drop); never accept it from a client. Category and menu item `sortOrder` are still typed numbers.
+
 ### Order number override
 When staff type a custom number before placing (for paper block changes mid-shift), the server upserts the daily counter to that value so auto-increment resumes from override+1. `GET /api/v1/orders/next-number` is read-only — it previews the next number but does not consume one.
 

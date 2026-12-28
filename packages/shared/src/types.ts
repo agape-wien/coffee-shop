@@ -58,8 +58,7 @@ export interface DrinkOption extends LocalizedName {
   // false = temporarily sold out: shown greyed out, not selectable
   available: boolean
   archived: boolean
-  // Stock effects. Stored only for now; no summary reads them yet.
-  replacesMilk: boolean
+  // Stock effect. Stored only for now; no summary reads it yet.
   extraEspresso: number
 }
 
@@ -68,15 +67,24 @@ export interface OptionGroup extends LocalizedName {
   rule: SelectionRule
   sortOrder: number
   archived: boolean
+  // Milk group: each option is a milk type replacing the drink's milk. SINGLE groups only.
+  replacesMilk: boolean
   options: DrinkOption[]
 }
 
-// Management view of an option. locked = it appears on at least one order, so the server
-// rejects changes to its stock effect fields.
+// Management view. locked = ordered at least once, so the server rejects changes to the stock
+// effect: extraEspresso on an option, replacesMilk on a group.
 export type ManagedOption = DrinkOption & { locked: boolean }
 export type ManagedOptionGroup = Omit<OptionGroup, 'options'> & {
   options: ManagedOption[]
   categoryIds: string[]
+  locked: boolean
+}
+
+// details of a 409 MILK_CONFLICT: the drinks that would end up with two milk groups.
+export interface MilkConflict {
+  groups: (LocalizedName & { id: string })[]
+  items: string[]
 }
 
 export interface MenuSnapshot {
