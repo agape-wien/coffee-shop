@@ -41,8 +41,51 @@ export interface MenuItem {
   translations: MenuItemTranslation[]
 }
 
+// 'SINGLE' = pick one (milk, temperature), 'MULTI' = pick any (extras).
+export type SelectionRule = 'SINGLE' | 'MULTI'
+
+// EN name is required; DE and RO fall back to it (see localizedName).
+export interface LocalizedName {
+  name: string
+  nameDe: string | null
+  nameRo: string | null
+}
+
+export interface DrinkOption extends LocalizedName {
+  id: string
+  groupId: string
+  sortOrder: number
+  // false = temporarily sold out: shown greyed out, not selectable
+  available: boolean
+  archived: boolean
+  // Stock effects. Stored only for now; no summary reads them yet.
+  replacesMilk: boolean
+  extraEspresso: number
+}
+
+export interface OptionGroup extends LocalizedName {
+  id: string
+  rule: SelectionRule
+  sortOrder: number
+  archived: boolean
+  options: DrinkOption[]
+}
+
+// Management view of an option. locked = it appears on at least one order, so the server
+// rejects changes to its stock effect fields.
+export type ManagedOption = DrinkOption & { locked: boolean }
+export type ManagedOptionGroup = Omit<OptionGroup, 'options'> & {
+  options: ManagedOption[]
+  categoryIds: string[]
+}
+
 export interface MenuSnapshot {
-  categories: (Category & { items: MenuItem[] })[]
+  categories: (Category & {
+    optionGroupIds: string[]
+    items: (MenuItem & { excludedGroupIds: string[] })[]
+  })[]
+  // Active (non-archived) groups with their active options, sold-out ones included.
+  optionGroups: OptionGroup[]
 }
 
 export interface Table {
@@ -58,8 +101,23 @@ export interface OrderItem {
   menuItem: Pick<MenuItem, 'id' | 'name' | 'type'>
   quantity: number
   notes: string | null
+  // Resolved from the referenced option rows at read time, so a rename shows on old orders
+  // and archived options still resolve.
+  options: OrderItemOption[]
   // No status — tracked at the part level on Order
 }
+
+export type OrderItemOption = LocalizedName & { id: string }
+
+// Why the server refused an order. The client translates these (order.errors.<code>).
+export type OrderRejectionCode =
+  | 'ITEM_UNAVAILABLE'
+  | 'TABLE_NOT_FOUND'
+  | 'OPTION_UNKNOWN'
+  | 'OPTION_ARCHIVED'
+  | 'OPTION_SOLD_OUT'
+  | 'OPTION_NOT_FOR_DRINK'
+  | 'OPTION_ONE_PER_GROUP'
 
 export interface Order {
   id: string

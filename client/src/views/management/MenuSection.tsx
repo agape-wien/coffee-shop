@@ -34,15 +34,18 @@ import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
 import AddIcon from '@mui/icons-material/Add'
+import { localizedName, type ManagedOptionGroup } from '@coffee/shared'
 import DeleteForeverIcon from '@mui/icons-material/DeleteForever'
 import EditIcon from '@mui/icons-material/Edit'
 import { apiFetch } from './apiHelper.js'
+import GroupCheckboxes from './GroupCheckboxes.js'
 
 interface Category {
   id: string
   name: string
   sortOrder: number
   paused: boolean
+  optionGroupIds: string[]
   items: Item[]
 }
 
@@ -65,19 +68,24 @@ interface Item {
   me: number
   categoryId: string
   translations: ItemTranslation[]
+  excludedGroupIds: string[]
 }
 
 // sortOrder starts at 1, not 0 — non-technical staff expect counting to start at 1.
 const EMPTY_ITEM: Omit<Item, 'id' | 'categoryId'> = {
   name: '', description: '', composition: '', imageUrl: '', available: true,
-  sortOrder: 1, type: 'COFFEE', ee: 0, me: 0, translations: [],
+  sortOrder: 1, type: 'COFFEE', ee: 0, me: 0, translations: [], excludedGroupIds: [],
 }
 
 type TranslationMap = Record<string, { description: string; composition: string }>
 const EMPTY_TRANSLATIONS: TranslationMap = { de: { description: '', composition: '' }, ro: { description: '', composition: '' } }
 
 export default function MenuSection({ token }: { token: string }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const lang = i18n.resolvedLanguage ?? 'en'
+  const [optionGroups, setOptionGroups] = useState<ManagedOptionGroup[]>([])
+  // Includes assignments to archived groups, which have no checkbox, so saving keeps them.
+  const [catGroups, setCatGroups] = useState<string[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -106,9 +114,14 @@ export default function MenuSection({ token }: { token: string }) {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await apiFetch(token, '/api/v1/management/categories')
+      const [res, groupRes] = await Promise.all([
+        apiFetch(token, '/api/v1/management/categories'),
+        apiFetch(token, '/api/v1/management/option-groups'),
+      ])
       const json = await res.json() as { data?: Category[] }
       if (json.data) setCategories(json.data)
+      const groupJson = await groupRes.json() as { data?: ManagedOptionGroup[] }
+      if (groupJson.data) setOptionGroups(groupJson.data)
     } finally {
       setLoading(false)
     }
@@ -121,17 +134,19 @@ export default function MenuSection({ token }: { token: string }) {
   const openAddCategory = () => {
     setCatName('')
     setCatSort('1')
+    setCatGroups([])
     setCatDialog({ open: true, editing: null })
   }
 
   const openEditCategory = (cat: Category) => {
     setCatName(cat.name)
     setCatSort(String(cat.sortOrder))
+    setCatGroups(cat.optionGroupIds)
     setCatDialog({ open: true, editing: cat })
   }
 
   const saveCategory = async () => {
-    const body = { name: catName.trim(), sortOrder: parseInt(catSort, 10) || 0 }
+    const body = { name: catName.trim(), sortOrder: parseInt(catSort, 10) || 0, optionGroupIds: catGroups }
     if (!body.name) return
     if (catDialog.editing) {
       await apiFetch(token, `/api/v1/management/categories/${catDialog.editing.id}`, {
@@ -273,6 +288,10 @@ export default function MenuSection({ token }: { token: string }) {
     })
   }
 
+  const activeGroups = optionGroups.filter((g) => !g.archived)
+  const itemCategory = categories.find((c) => c.id === itemForm.categoryId)
+  const itemGroups = activeGroups.filter((g) => itemCategory?.optionGroupIds.includes(g.id))
+
   if (loading && categories.length === 0) {
     return <Box sx={{ display: 'flex', justifyContent: 'center', pt: 6 }}><CircularProgress /></Box>
   }
@@ -369,6 +388,13 @@ export default function MenuSection({ token }: { token: string }) {
             label={t('management.menu.sortOrder')} type="number" value={catSort}
             onChange={(e) => setCatSort(e.target.value)} size="small" sx={{ width: 120 }}
           />
+          <GroupCheckboxes
+            title={t('management.menu.optionGroups')}
+            empty={t('management.menu.noOptionGroups')}
+            groups={activeGroups.map((g) => ({ id: g.id, label: localizedName(g, lang) }))}
+            isChecked={(id) => catGroups.includes(id)}
+            onToggle={(id, checked) => setCatGroups((ids) => checked ? [...ids, id] : ids.filter((x) => x !== id))}
+          />
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setCatDialog({ open: false, editing: null })}>{t('common.cancel')}</Button>
@@ -463,6 +489,19 @@ export default function MenuSection({ token }: { token: string }) {
             <TextField label={t('management.menu.espressoPortions')} type="number" value={itemForm.ee} onChange={(e) => setItemForm(f => ({ ...f, ee: parseFloat(e.target.value) || 0 }))} size="small" sx={{ flex: 1 }} />
             <TextField label={t('management.menu.milkMl')} type="number" value={itemForm.me} onChange={(e) => setItemForm(f => ({ ...f, me: parseFloat(e.target.value) || 0 }))} size="small" sx={{ flex: 1 }} />
           </Box>
+
+          {itemGroups.length > 0 && (
+            <GroupCheckboxes
+              title={t('management.menu.drinkOptionGroups')}
+              hint={t('management.menu.drinkOptionGroupsHint')}
+              groups={itemGroups.map((g) => ({ id: g.id, label: localizedName(g, lang) }))}
+              isChecked={(id) => !itemForm.excludedGroupIds.includes(id)}
+              onToggle={(id, checked) => setItemForm(f => ({
+                ...f,
+                excludedGroupIds: checked ? f.excludedGroupIds.filter((x) => x !== id) : [...f.excludedGroupIds, id],
+              }))}
+            />
+          )}
 
           <Divider />
           <Typography variant="subtitle2" color="text.secondary">{t('management.menu.translations')}</Typography>

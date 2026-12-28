@@ -81,14 +81,23 @@ Shown **only when the Bar table is selected**. Hidden for all other tables (tabl
 
 ### Cart lines
 
-Each item in the cart appears as one or more lines. The same menu item can appear on multiple lines if it has different notes.
+Each item in the cart appears as one or more lines. The same menu item can appear on multiple lines if the drinks differ in options or note.
 
 Each cart line shows:
-- Item name (tap to open the notes dialog)
+- Item name and an edit (pencil) icon — either one opens the customize dialog
 - Quantity controls (− and + buttons)
-- Note summary line — shown below the item name when a note has been saved; tap it to reopen the dialog
+- Summary of chosen options and note below the name; tap it to reopen the dialog
 
-**Notes behavior:** Tapping the item name opens a dialog with a free-text notes field and **Save** / **Cancel** buttons. Edits are local until Save is tapped — dismissing or cancelling the dialog reverts unsaved changes. A line's notes are locked once saved — tapping the menu card again will not increment a line that already has notes; it creates a new empty-notes line instead. This is intentional: it preserves the separation between e.g. "oat milk" and "regular milk" variants of the same item.
+**Customize dialog:**
+- Option buttons, grouped (for example Milk, Temperature, Extras). In a "pick one" group, choosing another option replaces the first; tapping the chosen one removes it. In a "pick any" group any number can be chosen. Nothing is preselected.
+- A sold-out option is greyed out and cannot be chosen.
+- A free-text note for anything without a button.
+- When the line holds more than one drink: **Apply to X of Y** (default: all). Choosing fewer splits the line, so for example one of three cappuccinos gets oat milk.
+- Edits are local until **Save**; **Cancel** discards them.
+
+A line with options or a note is never changed by tapping the menu card again; a new plain line is created instead. Adding a plain drink needs no extra taps.
+
+If an option already in the cart is sold out, archived or switched off for that drink, the line marks it in red. Open the line to remove it.
 
 **Removing items:** Use the − button to reduce quantity. Reaching 0 removes the line.
 
@@ -99,7 +108,7 @@ The Submit button places the order. On success:
 - No confirmation or status screen appears.
 - The Open tab receives the new order in real time.
 
-If submission fails (e.g., network error), an error message is shown. The cart is not cleared.
+If submission fails, an error message says why (for example a network error, or "Oat milk" is sold out). The cart is not cleared and no order number is used up.
 
 ---
 
@@ -113,7 +122,7 @@ Updates in real time: new orders appear as soon as they are placed, and status c
 
 Each card shows:
 - Order number
-- List of items with quantities and notes
+- List of items with quantities, chosen options and notes
 - Status chips for the coffee part and other part (when present):
   - **Pending** — submitted, not yet started
   - **In Progress** — being prepared
@@ -141,10 +150,13 @@ In QR mode, the Open tab only shows orders belonging to the token's table. The c
 | Tap a menu item already in cart (no notes) | Quantity on that line increments by 1 |
 | Tap a menu item whose only lines all have notes | New separate line created (quantity = 1, no notes) |
 | Fill in notes on a cart line, then tap the menu card again | New empty-notes line added; existing line with notes unchanged |
-| Tap item name on a cart line | Notes dialog opens |
-| Edit notes in dialog, tap Cancel | Dialog closes; no change saved |
-| Edit notes in dialog, tap Save | Dialog closes; note saved; summary line appears below item name |
-| Tap note summary line | Notes dialog reopens with current note pre-filled |
+| Tap item name or pencil icon on a cart line | Customize dialog opens |
+| Change options or note, tap Cancel | Dialog closes; no change saved |
+| Change options or note, tap Save | Dialog closes; summary appears below item name |
+| Tap the summary | Dialog reopens showing the current choices |
+| Line with 3 drinks, apply to 1 of 3 | Line shows 2; a new line with 1 drink and the choices appears |
+| Option marked sold out while the dialog is open | Button greys out without a reload |
+| Submit with a sold-out option in the cart | Error names the option and drink; cart unchanged |
 | Override order number to 50, submit | Next auto-fill shows 51 |
 | Submit order | Cart clears; order appears in Open tab; appears on barista/counter screen |
 | Open `/order?table={token}` | Table picker hidden; table auto-selected; Open tab shows only that table's orders |

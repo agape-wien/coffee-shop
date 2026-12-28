@@ -7,6 +7,7 @@ interface MenuState {
   error: string | null
   fetch: () => Promise<void>
   setSnapshot: (snapshot: MenuSnapshot) => void
+  refresh: () => Promise<void>
 }
 
 export const useMenuStore = create<MenuState>((set, get) => ({
@@ -14,6 +15,16 @@ export const useMenuStore = create<MenuState>((set, get) => ({
   loading: false,
   error: null,
   setSnapshot: (snapshot) => set({ snapshot }),
+  // Silent re-fetch (no spinner) to pick up changes missed while the socket was down.
+  // On failure the current menu stays.
+  refresh: async () => {
+    try {
+      const res = await fetch('/api/v1/menu')
+      if (!res.ok) return
+      const json = await res.json() as { data: MenuSnapshot }
+      set({ snapshot: json.data, error: null })
+    } catch { /* keep what we have */ }
+  },
   fetch: async () => {
     if (get().snapshot) return  // already loaded; callers can still force a reload by clearing snapshot first
     set({ loading: true, error: null })

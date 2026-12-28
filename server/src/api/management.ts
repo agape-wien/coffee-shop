@@ -16,20 +16,25 @@ import path from 'node:path'
 import { mkdirSync } from 'node:fs'
 import multer from 'multer'
 import type { Server as IoServer } from 'socket.io'
-import type { ServerToClientEvents, ClientToServerEvents, MenuSnapshot } from '@coffee/shared'
+import type { ServerToClientEvents, ClientToServerEvents } from '@coffee/shared'
 import prisma from '../lib/prisma.js'
 import * as orderService from '../services/order.service.js'
+import { getMenuSnapshot } from '../services/menu.service.js'
+import { registerOptionRoutes } from './options.js'
 import { requireAuth } from '../middleware/auth.js'
 import { setLanguage, setPickupLanguage, getQrBaseUrl, setQrBaseUrl, setDarkMode, setShowDescription, setShowComposition, setShowImage, setFontSizes } from '../lib/adminConfig.js'
 
 const CategoryCreateSchema = z.object({
   name: z.string().min(1).max(100),
   sortOrder: z.number().int().min(0).optional(),
+  optionGroupIds: z.array(z.string().min(1)).optional(),
 })
 
 const CategoryUpdateSchema = z.object({
   name: z.string().min(1).max(100).optional(),
   sortOrder: z.number().int().min(0).optional(),
+  // Replaces the whole set of switched-on groups. Omit to leave it unchanged.
+  optionGroupIds: z.array(z.string().min(1)).optional(),
 })
 
 const ItemCreateSchema = z.object({
@@ -43,6 +48,8 @@ const ItemCreateSchema = z.object({
   ee: z.number().min(0).optional(),
   me: z.number().min(0).optional(),
   available: z.boolean().optional(),
+  // Category groups this drink opts out of. Replaces the set; omit to leave it unchanged.
+  excludedGroupIds: z.array(z.string().min(1)).optional(),
 })
 
 const ItemUpdateSchema = ItemCreateSchema.partial()
@@ -87,28 +94,29 @@ const imageUpload = multer({
   },
 })
 
-// Fetches the public menu snapshot (available items in non-paused categories) and broadcasts it.
-// The ordering view subscribes to menu:updated via the management socket room, so this snapshot
-// must match the public GET /menu endpoint filter — paused categories and unavailable items excluded.
+// Broadcasts the public menu snapshot to the management socket room, which the ordering view
+// subscribes to. Same data as GET /menu by construction.
 async function broadcastMenuUpdate(io: IoServer<ClientToServerEvents, ServerToClientEvents>): Promise<void> {
-  const categories = await prisma.category.findMany({
-    where: { paused: false },
-    orderBy: { sortOrder: 'asc' },
-    include: {
-      items: {
-        where: { available: true },
-        orderBy: { sortOrder: 'asc' },
-        include: { translations: { select: { language: true, description: true, composition: true } } },
-      },
-    },
-  })
-  const snapshot: MenuSnapshot = { categories }
-  io.to('management').emit('menu:updated', snapshot)
+  io.to('management').emit('menu:updated', await getMenuSnapshot())
 }
+
+// Order history needs ee/me for its summary on top of the usual line data.
+const ORDER_HISTORY_ITEMS = {
+  include: {
+    menuItem: { select: { id: true, name: true, type: true, ee: true, me: true } },
+    options: orderService.OPTIONS_INCLUDE,
+  },
+} as const
+
+const withOptions = <O extends { items: { options: Parameters<typeof orderService.mapOrderOptions>[0] }[] }>(order: O) => ({
+  ...order,
+  items: order.items.map((item) => ({ ...item, options: orderService.mapOrderOptions(item.options) })),
+})
 
 export function createManagementRouter(io: IoServer<ClientToServerEvents, ServerToClientEvents>) {
   const router = Router()
   router.use(requireAuth)
+  registerOptionRoutes(router, io, () => broadcastMenuUpdate(io))
 
   // ─── Categories ──────────────────────────────────────────────────────────────
 
@@ -118,13 +126,26 @@ export function createManagementRouter(io: IoServer<ClientToServerEvents, Server
       const categories = await prisma.category.findMany({
         orderBy: { sortOrder: 'asc' },
         include: {
+          optionGroups: { select: { groupId: true } },
           items: {
             orderBy: { sortOrder: 'asc' },
-            include: { translations: { select: { language: true, description: true, composition: true } } },
+            include: {
+              translations: { select: { language: true, description: true, composition: true } },
+              excludedGroups: { select: { groupId: true } },
+            },
           },
         },
       })
-      res.json({ data: categories })
+      res.json({
+        data: categories.map(({ optionGroups, items, ...category }) => ({
+          ...category,
+          optionGroupIds: optionGroups.map((g) => g.groupId),
+          items: items.map(({ excludedGroups, ...item }) => ({
+            ...item,
+            excludedGroupIds: excludedGroups.map((e) => e.groupId),
+          })),
+        })),
+      })
     } catch {
       res.status(500).json({ error: 'Internal error', code: 'DB_ERROR' })
     }
@@ -137,7 +158,10 @@ export function createManagementRouter(io: IoServer<ClientToServerEvents, Server
       return
     }
     try {
-      const category = await prisma.category.create({ data: result.data })
+      const { optionGroupIds, ...data } = result.data
+      const category = await prisma.category.create({
+        data: { ...data, optionGroups: { create: (optionGroupIds ?? []).map((groupId) => ({ groupId })) } },
+      })
       await broadcastMenuUpdate(io)
       res.status(201).json({ data: category })
     } catch {
@@ -152,9 +176,15 @@ export function createManagementRouter(io: IoServer<ClientToServerEvents, Server
       return
     }
     try {
+      const { optionGroupIds, ...data } = result.data
       const category = await prisma.category.update({
         where: { id: req.params.id },
-        data: result.data,
+        data: {
+          ...data,
+          ...(optionGroupIds && {
+            optionGroups: { deleteMany: {}, create: optionGroupIds.map((groupId) => ({ groupId })) },
+          }),
+        },
       })
       await broadcastMenuUpdate(io)
       res.json({ data: category })
@@ -207,7 +237,10 @@ export function createManagementRouter(io: IoServer<ClientToServerEvents, Server
       return
     }
     try {
-      const item = await prisma.menuItem.create({ data: result.data })
+      const { excludedGroupIds, ...data } = result.data
+      const item = await prisma.menuItem.create({
+        data: { ...data, excludedGroups: { create: (excludedGroupIds ?? []).map((groupId) => ({ groupId })) } },
+      })
       await broadcastMenuUpdate(io)
       res.status(201).json({ data: item })
     } catch {
@@ -222,7 +255,16 @@ export function createManagementRouter(io: IoServer<ClientToServerEvents, Server
       return
     }
     try {
-      const item = await prisma.menuItem.update({ where: { id: req.params.id }, data: result.data })
+      const { excludedGroupIds, ...data } = result.data
+      const item = await prisma.menuItem.update({
+        where: { id: req.params.id },
+        data: {
+          ...data,
+          ...(excludedGroupIds && {
+            excludedGroups: { deleteMany: {}, create: excludedGroupIds.map((groupId) => ({ groupId })) },
+          }),
+        },
+      })
       await broadcastMenuUpdate(io)
       res.json({ data: item })
     } catch {
@@ -388,13 +430,13 @@ export function createManagementRouter(io: IoServer<ClientToServerEvents, Server
           ...(tableId ? { tableId } : {}),
         },
         include: {
-          items: { include: { menuItem: { select: { id: true, name: true, type: true, ee: true, me: true } } } },
+          items: ORDER_HISTORY_ITEMS,
           table: { select: { id: true, number: true, label: true } },
         },
         orderBy: { createdAt: 'desc' },
         take: 200,
       })
-      res.json({ data: orders })
+      res.json({ data: orders.map(withOptions) })
     } catch {
       res.status(500).json({ error: 'Internal error', code: 'DB_ERROR' })
     }
@@ -405,7 +447,7 @@ export function createManagementRouter(io: IoServer<ClientToServerEvents, Server
       const order = await prisma.order.findUnique({
         where: { id: req.params.id },
         include: {
-          items: { include: { menuItem: { select: { id: true, name: true, type: true, ee: true, me: true } } } },
+          items: ORDER_HISTORY_ITEMS,
           table: { select: { id: true, number: true, label: true } },
         },
       })
@@ -413,7 +455,7 @@ export function createManagementRouter(io: IoServer<ClientToServerEvents, Server
         res.status(404).json({ error: 'Order not found', code: 'NOT_FOUND' })
         return
       }
-      res.json({ data: order })
+      res.json({ data: withOptions(order) })
     } catch {
       res.status(500).json({ error: 'Internal error', code: 'DB_ERROR' })
     }

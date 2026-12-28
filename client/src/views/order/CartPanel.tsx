@@ -2,8 +2,8 @@
 //
 // Tab 1 — Order: the editable cart and Place Order button. After a successful submit the cart
 //   clears immediately so staff can start the next order without waiting for anything.
-//   Cart lines show item name (left) and quantity controls (right). Tapping an item name
-//   reveals a collapsible notes field; it collapses again on blur if left empty.
+//   Cart lines show item name and edit icon (left) and quantity controls (right). Tapping the
+//   name, icon or summary opens CustomizeDialog (option buttons + free-text note).
 //
 // Tab 2 — Open: live list of all active orders for the selected table (any part still PENDING,
 //   IN_PROGRESS, or DONE). Updates arrive via the table:{tableId} socket room. Each order card
@@ -25,10 +25,7 @@ import Divider from '@mui/material/Divider'
 import List from '@mui/material/List'
 import ListItem from '@mui/material/ListItem'
 import TextField from '@mui/material/TextField'
-import Dialog from '@mui/material/Dialog'
-import DialogTitle from '@mui/material/DialogTitle'
-import DialogContent from '@mui/material/DialogContent'
-import DialogActions from '@mui/material/DialogActions'
+import IconButton from '@mui/material/IconButton'
 import FormControl from '@mui/material/FormControl'
 import InputLabel from '@mui/material/InputLabel'
 import Select from '@mui/material/Select'
@@ -43,12 +40,16 @@ import Card from '@mui/material/Card'
 import CardContent from '@mui/material/CardContent'
 import AddIcon from '@mui/icons-material/Add'
 import CoffeeIcon from '@mui/icons-material/Coffee'
+import EditIcon from '@mui/icons-material/Edit'
 import FastfoodIcon from '@mui/icons-material/Fastfood'
 import RemoveIcon from '@mui/icons-material/Remove'
 import { useTranslation } from 'react-i18next'
-import type { Table, Order } from '@coffee/shared'
-import { BAR_TABLE_ID } from '@coffee/shared'
+import type { Table, Order, DrinkOption } from '@coffee/shared'
+import { BAR_TABLE_ID, localizedName } from '@coffee/shared'
 import { useOrderStore } from '../../stores/orderStore.js'
+import OrderLine from '../../components/OrderLine.js'
+import CustomizeDialog from './CustomizeDialog.js'
+import { useDrinkOptions } from './useDrinkOptions.js'
 import { getSocket } from '../../hooks/useSocket.js'
 
 interface Props {
@@ -217,10 +218,11 @@ export default function CartPanel({ tableFromToken, isTokenMode }: Props) {
 // ─── Cart view ────────────────────────────────────────────────────────────────
 
 function CartView() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const lang = i18n.resolvedLanguage ?? 'en'
   const {
     cart, orderNumber, submitting, submitError,
-    setQuantity, setItemNotes, submit,
+    setQuantity, customizeLine, submit,
   } = useOrderStore()
 
   const isEmpty = cart.length === 0
@@ -253,7 +255,7 @@ function CartView() {
                 key={l.lineId}
                 line={l}
                 onQuantity={(qty) => setQuantity(l.lineId, qty)}
-                onNotes={(notes) => setItemNotes(l.lineId, notes)}
+                onCustomize={(notes, options, count) => customizeLine(l.lineId, notes, options, count)}
               />
             ))}
           </List>
@@ -263,7 +265,14 @@ function CartView() {
       <Divider sx={{ my: 1, flexShrink: 0 }} />
 
       {submitError && (
-        <Alert severity="error" sx={{ mb: 1.5, flexShrink: 0, fontSize: 'var(--fs-secondary)' }}>{submitError}</Alert>
+        <Alert severity="error" sx={{ mb: 1.5, flexShrink: 0, fontSize: 'var(--fs-secondary)' }}>
+          {submitError.code
+            ? t(`order.errors.${submitError.code}`, {
+                option: submitError.option ? localizedName(submitError.option, lang) : '',
+                item: submitError.item ?? '',
+              })
+            : submitError.message}
+        </Alert>
       )}
 
       <Button
@@ -286,43 +295,40 @@ function CartView() {
 interface CartLineItemProps {
   line: import('../../stores/orderStore.js').CartLine
   onQuantity: (qty: number) => void
-  onNotes: (notes: string) => void
+  onCustomize: (notes: string, options: DrinkOption[], count: number) => void
 }
 
-// Notes are edited in a modal dialog that opens above the on-screen keyboard on mobile.
-// The inline expand/collapse approach was replaced because the keyboard pushed the field
-// offscreen when it appeared. The dialog mounts above the keyboard regardless of scroll
-// position. A local draft state lets the user cancel without saving.
-// The cart line still shows any saved notes as a summary line so staff can see them at a glance.
-function CartLineItem({ line: l, onQuantity, onNotes }: CartLineItemProps) {
-  const { t } = useTranslation()
-  const [notesOpen, setNotesOpen] = useState(false)
-  const [draft, setDraft] = useState('')
-
-  const openNotes = () => {
-    setDraft(l.notes)
-    setNotesOpen(true)
-  }
-
-  const saveNotes = () => {
-    onNotes(draft)
-    setNotesOpen(false)
-  }
+// One cart line. Options and notes are edited in CustomizeDialog; the line shows them as a
+// summary. An option that became sold out or unavailable after it was picked is marked in the
+// error colour, since the server will refuse the order until it is removed.
+function CartLineItem({ line: l, onQuantity, onCustomize }: CartLineItemProps) {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.resolvedLanguage ?? 'en'
+  const [open, setOpen] = useState(false)
+  const groups = useDrinkOptions(l.menuItem.id)
+  const live = new Map(groups.flatMap((g) => g.options).map((o) => [o.id, o]))
 
   return (
     <>
       <ListItem data-testid="cart-line" disableGutters sx={{ flexDirection: 'column', alignItems: 'stretch', pb: 1.5 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Typography
-            variant="h6"
-            onClick={openNotes}
-            sx={{ fontSize: 'var(--fs-primary)', cursor: 'pointer' }}
-          >
-            {l.menuItem.name}
-          </Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+            <Typography
+              variant="h6"
+              onClick={() => setOpen(true)}
+              sx={{ fontSize: 'var(--fs-primary)', cursor: 'pointer' }}
+            >
+              {l.menuItem.name}
+            </Typography>
+            <IconButton
+              aria-label={t('order.customize', { item: l.menuItem.name })}
+              onClick={() => setOpen(true)}
+              sx={{ width: 48, height: 48, flexShrink: 0 }}
+            ><EditIcon /></IconButton>
+          </Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Button
-              variant="outlined" size="small"
+              variant="outlined" size="small" data-testid="cart-minus"
               onClick={() => onQuantity(l.quantity - 1)}
               sx={{ minWidth: 48, minHeight: 48, px: 0 }}
             ><RemoveIcon /></Button>
@@ -336,42 +342,33 @@ function CartLineItem({ line: l, onQuantity, onNotes }: CartLineItemProps) {
             ><AddIcon /></Button>
           </Box>
         </Box>
-        {l.notes && (
-          <Typography
-            variant="body2"
-            color="text.secondary"
-            onClick={openNotes}
-            sx={{ fontSize: 'var(--fs-small)', mt: 0.25, cursor: 'pointer' }}
-          >
-            {l.notes}
-          </Typography>
+        {(l.options.length > 0 || l.notes) && (
+          <Box onClick={() => setOpen(true)} sx={{ cursor: 'pointer', mt: 0.25 }}>
+            {l.options.map((o) => {
+              const current = live.get(o.id)
+              const problem = !current ? t('order.unavailable') : !current.available ? t('order.soldOut') : null
+              return (
+                <Typography
+                  key={o.id}
+                  color={problem ? 'error' : 'text.primary'}
+                  sx={{ fontSize: 'var(--fs-small)', fontWeight: 'bold' }}
+                >
+                  {localizedName(current ?? o, lang)}{problem ? ` — ${problem}` : ''}
+                </Typography>
+              )
+            })}
+            {l.notes && (
+              <Typography variant="body2" color="text.secondary" sx={{ fontSize: 'var(--fs-small)' }}>
+                {l.notes}
+              </Typography>
+            )}
+          </Box>
         )}
       </ListItem>
 
-      <Dialog open={notesOpen} onClose={() => setNotesOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle sx={{ fontSize: 'var(--fs-primary)', pb: 1 }}>{l.menuItem.name}</DialogTitle>
-        <DialogContent>
-          <TextField
-            autoFocus
-            fullWidth
-            multiline
-            rows={3}
-            placeholder={t('order.notesPlaceholder')}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            inputProps={{ maxLength: 200, style: { fontSize: 'var(--fs-secondary)' } }}
-            sx={{ mt: 0.5 }}
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setNotesOpen(false)} sx={{ fontSize: 'var(--fs-secondary)' }}>
-            {t('common.cancel')}
-          </Button>
-          <Button variant="contained" onClick={saveNotes} sx={{ fontSize: 'var(--fs-secondary)' }}>
-            {t('common.save')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      {open && (
+        <CustomizeDialog line={l} groups={groups} onClose={() => setOpen(false)} onSave={onCustomize} />
+      )}
     </>
   )
 }
@@ -421,10 +418,7 @@ function OpenOrdersView({ orders }: { orders: Order[] }) {
             {/* Items list */}
             <Box sx={{ mb: 1.5 }}>
               {order.items.map((item) => (
-                <Typography key={item.id} variant="body2" color="text.secondary" sx={{ fontSize: 'var(--fs-secondary)' }}>
-                  {item.quantity}× {item.menuItem.name}
-                  {item.notes ? ` — ${item.notes}` : ''}
-                </Typography>
+                <OrderLine key={item.id} item={item} color="text.secondary" fontSize="var(--fs-secondary)" />
               ))}
             </Box>
 

@@ -56,6 +56,7 @@ Every operational screen — ordering, barista, counter, and pickup — receives
 | Menu item toggled unavailable | Ordering screen (category/item disappears) |
 | Category paused | Ordering screen (category disappears) |
 | Menu item added or edited | Ordering screen (updated immediately) |
+| Drink option sold out, archived or reassigned | Ordering screen (option greyed out or removed) |
 
 If the connection drops and reconnects, the Barista and Counter screens automatically re-fetch all current orders and show a brief "Reconnected" toast. Other screens reconnect silently.
 

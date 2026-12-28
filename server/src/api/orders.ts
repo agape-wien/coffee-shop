@@ -25,6 +25,7 @@ const PlaceOrderSchema = z.object({
         menuItemId: z.string().cuid(),
         quantity: z.number().int().min(1).max(20),
         notes: z.string().max(200).optional(),
+        optionIds: z.array(z.string().cuid()).max(30).optional(),
       })
     )
     .min(1),
@@ -50,11 +51,11 @@ export function createOrdersRouter(io: IoServer<ClientToServerEvents, ServerToCl
       io.to(`order:${order.id}`).emit('order:updated', order)
       res.status(201).json({ data: order })
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Unknown error'
-      const isInputError = message.includes('unavailable') || message.includes('Table not found')
-      res
-        .status(isInputError ? 422 : 500)
-        .json({ error: message, code: isInputError ? 'INVALID_INPUT' : 'DB_ERROR' })
+      if (err instanceof orderService.OrderRejectedError) {
+        res.status(422).json({ error: err.message, code: err.code, details: err.details })
+        return
+      }
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error', code: 'DB_ERROR' })
     }
   })
 
@@ -77,14 +78,10 @@ export function createOrdersRouter(io: IoServer<ClientToServerEvents, ServerToCl
             { otherStatus: { in: active } },
           ],
         },
-        include: {
-          items: {
-            include: { menuItem: { select: { id: true, name: true, type: true } } },
-          },
-        },
+        include: orderService.ITEM_INCLUDE,
         orderBy: { createdAt: 'asc' },
       })
-      res.json({ data: orders })
+      res.json({ data: orders.map(orderService.mapToResponse) })
     } catch {
       res.status(500).json({ error: 'Internal error', code: 'DB_ERROR' })
     }
@@ -104,14 +101,10 @@ export function createOrdersRouter(io: IoServer<ClientToServerEvents, ServerToCl
             { otherStatus: 'DONE' },
           ],
         },
-        include: {
-          items: {
-            include: { menuItem: { select: { id: true, name: true, type: true } } },
-          },
-        },
+        include: orderService.ITEM_INCLUDE,
         orderBy: { createdAt: 'asc' },
       })
-      res.json({ data: orders })
+      res.json({ data: orders.map(orderService.mapToResponse) })
     } catch {
       res.status(500).json({ error: 'Internal error', code: 'DB_ERROR' })
     }
@@ -124,14 +117,10 @@ export function createOrdersRouter(io: IoServer<ClientToServerEvents, ServerToCl
     try {
       const orders = await prisma.order.findMany({
         where: { coffeeStatus: { in: ['PENDING', 'IN_PROGRESS'] } },
-        include: {
-          items: {
-            include: { menuItem: { select: { id: true, name: true, type: true } } },
-          },
-        },
+        include: orderService.ITEM_INCLUDE,
         orderBy: { createdAt: 'asc' },
       })
-      res.json({ data: orders })
+      res.json({ data: orders.map(orderService.mapToResponse) })
     } catch {
       res.status(500).json({ error: 'Internal error', code: 'DB_ERROR' })
     }
@@ -146,14 +135,10 @@ export function createOrdersRouter(io: IoServer<ClientToServerEvents, ServerToCl
         where: {
           OR: [{ coffeeStatus: 'DONE' }, { otherStatus: 'DONE' }],
         },
-        include: {
-          items: {
-            include: { menuItem: { select: { id: true, name: true, type: true } } },
-          },
-        },
+        include: orderService.ITEM_INCLUDE,
         orderBy: { number: 'asc' },
       })
-      res.json({ data: orders })
+      res.json({ data: orders.map(orderService.mapToResponse) })
     } catch {
       res.status(500).json({ error: 'Internal error', code: 'DB_ERROR' })
     }

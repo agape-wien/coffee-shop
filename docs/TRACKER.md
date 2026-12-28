@@ -8,8 +8,8 @@
 ## Current status
 
 **Phase:** Production feedback — items 1–10 done + polish pass done, items 11–13 queued  
-**Last updated:** 2026-06-17  
-**Active work:** Nothing in progress — session closed cleanly.
+**Last updated:** 2026-12-28  
+**Active work:** Drink options step one is on `dev`, not yet merged or deployed. Step two (statistics, stock effects in summaries) not started.
 
 ---
 
@@ -26,11 +26,18 @@ Work through these in order. Each is independent; no blockers between them.
 3. **Item 13 — Ready indicator on Open tab** (`client/src/views/order/CartPanel.tsx`)
    Coloured dot or badge on the Open tab when any open order for the current table has a DONE part. Clears when all DONE parts are delivered. The existing `order:updated` subscription already drives the state — no new socket work needed.
 
----
+4. **Drink options, step two** — statistics per option / milk type, and use `replacesMilk` / `extraEspresso` in the order summaries.
 
 ---
 
 ## Completed
+
+### Predefined drink options, step one ✅ (2026-12-28)
+- Option groups (pick one / pick any) and options with EN/DE/RO names, sold-out switch, archive/unarchive; new Management → Options tab
+- Groups switched on per category, per-drink exclusion; shared resolver `getDrinkOptionGroups()`
+- Ordering: option buttons in the cart line dialog, edit icon, "apply to X of Y" line splitting, live updates, rejected submit keeps the cart
+- Options shown on barista, counter, Open tab and order history
+- Migration `20261228000000_add_drink_options` (new enum and tables only)
 
 ### Planning
 - [x] Design principles and vision — `docs/SOUL.md`
@@ -552,6 +559,11 @@ Full task breakdown per phase: see `docs/PLANNING.md`
 | Dev schema management | `prisma db push` on container start | No migration files during early dev. Migrate to `prisma migrate dev` before schema stabilises and frontend work begins. |
 | Alpine + Prisma | `openssl` via apk + `linux-musl-openssl-3.0.x` binaryTarget | Alpine ships without OpenSSL; Prisma's query engine dynamically links against it. Both required — one without the other fails. |
 | Global design tokens | CSS custom properties in `client/src/index.css` consumed via `var(--token)` in MUI `sx` props | One-place change interface for font sizes, future colours. Dark mode will be added as a `[data-theme="dark"]` override block in the same file. No MUI theme changes needed for base token adjustments. |
+| Predefined drink options (reverses "use the notes field") | `OptionGroup` / `Option` tables; order lines reference option IDs. The notes field stays for one-offs | Recurring wishes (oat milk, cold milk, extra shot) had to be typed for every coffee, and free text can neither be counted nor marked sold out. This replaces the earlier stance that item notes cover all modifiers and that cart line grouping makes a modifiers system unnecessary. |
+| No name snapshot, archive instead of delete | Orders store option IDs only | Filtering stays by ID and a rename fixes wording everywhere, old orders included. The cost: renaming "Oat" to "Soy" would rewrite history, so the UI says to archive and create new instead. |
+| Options per category, exclusion per drink | No per-drink additions | Per-category setup is little maintenance; exclusion covers the odd drink that should not offer a group. |
+| Stock effects locked after first order | `replacesMilk`, `extraEspresso` | Step two will compute past consumption from them; editing later would silently change old figures. |
+| Option names as columns | `name`, `nameDe`, `nameRo` instead of a translation table like `MenuItemTranslation` | One short string per language, saved atomically with the row. |
 | Order-level notes removed | `Order.notes` dropped from UI, store, API, service, shared types, and DB column | Unnecessary complexity — item-level notes (`OrderItem.notes`) cover all real modifier use cases (milk type, temperature, extras). An order note had no defined recipient and would have required display space in every view. |
 | Collapsible item notes | Notes field hidden by default; tap item name to expand; collapses on blur if left empty | Keeps the cart compact for the common case (no modifiers). Staff who need notes tap the name; the field disappears if unused, leaving no visual noise. |
 | Cart line notes — `CartLineItem` component | Each cart line is its own component with local `showNotes` state | Avoids tracking a `Set<lineId>` of open states in the parent. Each line owns its own open/closed state independently. |

@@ -12,7 +12,9 @@ async function main() {
 
   // Clear existing data in foreign-key order so constraints are never violated.
   // This is a dev-only reset — running the seed twice gives a clean slate.
-  await prisma.orderItem.deleteMany()
+  await prisma.orderItem.deleteMany() // cascades to OrderItemOption
+  await prisma.option.deleteMany()
+  await prisma.optionGroup.deleteMany()
   await prisma.order.deleteMany()
   await prisma.dailyCounter.deleteMany()
   await prisma.menuItem.deleteMany()

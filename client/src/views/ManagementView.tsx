@@ -5,7 +5,7 @@
 // validated implicitly — if any management API call returns 401, apiHelper.ts clears
 // the token and redirects back here (which then shows the login page again).
 //
-// The shell has three tabs: Menu, Tables, Orders. Each tab is a self-contained section
+// The shell has five tabs: Menu, Options, Tables, Orders, Settings. Each tab is a self-contained section
 // component that fetches its own data and handles its own mutations.
 import { useState } from 'react'
 import AppBar from '@mui/material/AppBar'
@@ -22,6 +22,7 @@ import MenuSection from './management/MenuSection.js'
 import TablesSection from './management/TablesSection.js'
 import OrdersSection from './management/OrdersSection.js'
 import SettingsSection from './management/SettingsSection.js'
+import OptionsSection from './management/OptionsSection.js'
 
 export default function ManagementView() {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('management_token'))
@@ -88,7 +89,7 @@ function LoginPage({ onLogin }: { onLogin: (token: string) => void }) {
 
 // ─── Management shell ─────────────────────────────────────────────────────────
 
-type Section = 'menu' | 'tables' | 'orders' | 'settings'
+type Section = 'menu' | 'options' | 'tables' | 'orders' | 'settings'
 
 function ManagementShell({ token, onLogout }: { token: string; onLogout: () => void }) {
   const { t } = useTranslation()
@@ -101,6 +102,7 @@ function ManagementShell({ token, onLogout }: { token: string; onLogout: () => v
           <Typography fontWeight="bold" sx={{ mr: 3 }}>{t('management.title')}</Typography>
           <Tabs value={section} onChange={(_, v: Section) => setSection(v)} sx={{ flex: 1 }}>
             <Tab label={t('management.tabs.menu')} value="menu" />
+            <Tab label={t('management.tabs.options')} value="options" />
             <Tab label={t('management.tabs.tables')} value="tables" />
             <Tab label={t('management.tabs.orders')} value="orders" />
             <Tab label={t('management.tabs.settings')} value="settings" />
@@ -111,6 +113,7 @@ function ManagementShell({ token, onLogout }: { token: string; onLogout: () => v
 
       <Box sx={{ flex: 1, overflowY: 'auto', p: 3, maxWidth: 960, width: '100%', mx: 'auto' }}>
         {section === 'menu' && <MenuSection token={token} />}
+        {section === 'options' && <OptionsSection token={token} />}
         {section === 'tables' && <TablesSection token={token} />}
         {section === 'orders' && <OrdersSection token={token} />}
         {section === 'settings' && <SettingsSection token={token} />}

@@ -29,7 +29,7 @@ Displays the full menu in a category accordion. Each category can be expanded to
 - Edit button
 - Delete button
 
-**Adding a category:** Click the **+ Category** button at the top of the tab. A dialog opens asking for name and sort order.
+**Adding a category:** Click the **+ Category** button at the top of the tab. A dialog opens asking for name, sort order and which option groups drinks of this category offer (see Options tab).
 
 **Editing a category:** Click the edit icon on the category row. Same dialog, pre-filled.
 
@@ -64,6 +64,7 @@ Within each expanded category, items are listed as rows showing:
 | ME (milk equivalent, ml) | Decimal; milk per serving in ml; used in order summary stats |
 | Sort order | Controls display order within the category; defaults to 1 |
 | Available | Whether the item is shown on the ordering screen |
+| Options shown for this item | The category's option groups. Untick one to hide it for this drink only |
 
 **Editing an item:** Same dialog, pre-filled. All fields can be changed.
 
@@ -87,6 +88,21 @@ The item dialog has a Translations section below the main fields. Two languages 
 For each language, you can provide a translated description and/or composition. The English values (in the main fields) serve as the fallback for any language that has no translation row.
 
 Translations are saved after the main item is saved. If both fields for a language are left blank, no translation row is stored for that language — it falls back to English.
+
+---
+
+## Options tab
+
+Predefined choices for drinks, such as milk types or an extra shot.
+
+**Groups** have a name and a selection rule: **Pick one** (Milk, Temperature) or **Pick any** (Extras). **Options** belong to a group. Names are required in English; German and Romanian are optional and fall back to English. Sort order controls the order on screen; equal numbers sort by name.
+
+A group appears on the order screen only after it is switched on for a category (Menu tab → Edit category) and has at least one option. Each group shows which categories use it.
+
+- **Sold out** (the switch on an option): temporary. The button stays visible but greyed out.
+- **Archive / Unarchive**: for groups and options no longer offered. Archived entries disappear from ordering, are listed here when **Show archived** is on, and old orders still show them. Nothing is ever deleted.
+- **Renaming** is for wording only and also changes what old orders show. For a different product, archive the old option and create a new one.
+- **Stock effect** (optional): "Replaces the milk type" and "Extra espresso portions". These are recorded but not yet used in the order summary. They can no longer be changed once the option has been ordered.
 
 ---
 
@@ -165,7 +181,7 @@ A per-item breakdown table shows quantity, EE portions, and milk (L) for every i
 
 Each order row shows: order number, table, time placed, coffee status chip, other status chip (when present).
 
-**Expanding a row** reveals the full item list with quantities, notes, and the status of each part.
+**Expanding a row** reveals the full item list with quantities, chosen options and notes.
 
 Status chips use translated labels (not raw system values). An order with only coffee items has no "other" chip, and vice versa.
 
@@ -238,6 +254,10 @@ A text field for the base URL used when generating QR codes in the Tables tab. L
 |----------|----------------|
 | Log in with correct password | Management shell loads |
 | Log in with wrong password | Inline error shown; no navigation |
+| Mark an option sold out | Greyed out on open ordering screens immediately |
+| Archive an option | Gone from ordering; still shown on old orders |
+| Edit the stock effect of an ordered option | Fields disabled |
+| Untick a group on a drink | That drink no longer offers it; others in the category do |
 | Toggle item availability off | Item disappears from ordering screen immediately |
 | Toggle item availability on | Item reappears on ordering screen immediately |
 | Pause a category | Entire category disappears from ordering screen; "Paused" chip shown in management |

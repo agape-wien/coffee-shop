@@ -28,6 +28,7 @@ import { useTranslation } from 'react-i18next'
 import type { Order } from '@coffee/shared'
 import { getSocket } from '../hooks/useSocket.js'
 import { useReconnect } from '../hooks/useReconnect.js'
+import OrderLine from '../components/OrderLine.js'
 
 const AMBER_MS = 5 * 60 * 1_000
 const RED_MS = 10 * 60 * 1_000
@@ -54,7 +55,7 @@ interface DonePart {
   orderId: string
   number: number
   part: 'coffee' | 'other'
-  items: Array<{ id: string; quantity: number; notes: string | null; menuItem: { name: string } }>
+  items: Order['items']
 }
 
 export default function CounterView() {
@@ -279,10 +280,7 @@ function PrepCard({ order, onTap }: { order: Order; onTap: (order: Order) => voi
             </Typography>
           </Box>
           {otherItems.map((item) => (
-            <Typography key={item.id} sx={{ fontSize: 'var(--fs-secondary)' }}>
-              {item.quantity}× {item.menuItem.name}
-              {item.notes ? ` — ${item.notes}` : ''}
-            </Typography>
+            <OrderLine key={item.id} item={item} fontSize="var(--fs-secondary)" />
           ))}
         </CardContent>
       </CardActionArea>
@@ -334,10 +332,7 @@ function PickupBadge({ badge, onPickup }: {
         </Typography>
         <Box sx={{ mt: 0.5 }}>
           {badge.items.map((item) => (
-            <Typography key={item.id} color="text.secondary" sx={{ fontSize: 'var(--fs-small)' }}>
-              {item.quantity}× {item.menuItem.name}
-              {item.notes ? ` — ${item.notes}` : ''}
-            </Typography>
+            <OrderLine key={item.id} item={item} color="text.secondary" fontSize="var(--fs-small)" />
           ))}
         </Box>
       </CardActionArea>

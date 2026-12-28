@@ -50,7 +50,23 @@
     "notesPlaceholder": "Note (ex. lapte de ovăz, fără zahăr)",
     "placeOrder": "Plasează comanda",
     "noOpenOrders": "Nicio comandă activă",
-    "deliver": "Livrare"
+    "deliver": "Livrare",
+    "customize": "Editează {{item}}",
+    "applyTo": "Aplică la {{count}} din {{total}}",
+    "applyFewer": "Mai puține băuturi",
+    "applyMore": "Mai multe băuturi",
+    "soldOut": "Epuizat",
+    "unavailable": "Nu mai este în ofertă",
+    "removedOptions": "Nu mai sunt disponibile pentru această băutură și vor fi eliminate la salvare: {{options}}",
+    "errors": {
+      "ITEM_UNAVAILABLE": "\"{{item}}\" nu mai este disponibil. Scoate-l din comandă și încearcă din nou.",
+      "TABLE_NOT_FOUND": "Această masă nu mai există.",
+      "OPTION_UNKNOWN": "O opțiune de la \"{{item}}\" nu mai există. Editează rândul și încearcă din nou.",
+      "OPTION_ARCHIVED": "\"{{option}}\" nu mai este în ofertă. Editează rândul \"{{item}}\" și încearcă din nou.",
+      "OPTION_SOLD_OUT": "\"{{option}}\" este epuizat. Editează rândul \"{{item}}\" și încearcă din nou.",
+      "OPTION_NOT_FOR_DRINK": "\"{{option}}\" nu este oferit pentru \"{{item}}\". Editează rândul și încearcă din nou.",
+      "OPTION_ONE_PER_GROUP": "\"{{item}}\" are două opțiuni unde este permisă doar una (\"{{option}}\"). Editează rândul și încearcă din nou."
+    }
   },
   "management": {
     "title": "Management",
@@ -62,7 +78,8 @@
       "menu": "Meniu",
       "tables": "Mese",
       "orders": "Comenzi",
-      "settings": "Setări"
+      "settings": "Setări",
+      "options": "Opțiuni"
     },
     "menu": {
       "title": "Meniu",
@@ -95,7 +112,11 @@
       "paused": "Pausat",
       "deleteCategoryConfirm": "Ștergeți categoria \"{{name}}\"? Aceasta este permanentă.",
       "deleteItemConfirm": "Ștergeți \"{{name}}\"? Aceasta este permanentă.",
-      "deleteFailed": "Ștergere eșuată"
+      "deleteFailed": "Ștergere eșuată",
+      "optionGroups": "Grupe de opțiuni",
+      "noOptionGroups": "Nu există încă grupe de opțiuni. Creează-le în fila \"Opțiuni\".",
+      "drinkOptionGroups": "Opțiuni afișate pentru acest produs",
+      "drinkOptionGroupsHint": "Grupele categoriei. Debifează pentru a ascunde una doar la acest produs."
     },
     "tables": {
       "title": "Mese",
@@ -200,6 +221,37 @@
       "fontSizeSmall": "Mic",
       "fontSizesSaved": "Dimensiuni font salvate",
       "fontSizeInvalid": "Fiecare valoare trebuie să fie un număr întreg pozitiv"
+    },
+    "options": {
+      "title": "Opțiuni pentru băuturi",
+      "addGroup": "Grupă",
+      "addOption": "Opțiune",
+      "addGroupTitle": "Adaugă grupă de opțiuni",
+      "editGroup": "Editează grupa",
+      "addOptionTitle": "Adaugă opțiune",
+      "editOption": "Editează opțiunea",
+      "nameEn": "Nume (engleză)",
+      "nameDe": "Nume (germană, opțional)",
+      "nameRo": "Nume (română, opțional)",
+      "renameHint": "Redenumirea este doar pentru formulare și modifică și comenzile vechi. Pentru altceva, arhivează această intrare și creează una nouă.",
+      "rule": "Regulă de selecție",
+      "pickOne": "Alege una",
+      "pickAny": "Alege oricâte",
+      "sortOrder": "Ordine",
+      "effects": "Efect asupra stocului (opțional)",
+      "replacesMilk": "Înlocuiește tipul de lapte",
+      "extraEspresso": "Porții de espresso în plus",
+      "effectsLocked": "Opțiunea a fost deja comandată, efectul asupra stocului nu mai poate fi modificat.",
+      "available": "Disponibil",
+      "soldOut": "Epuizat",
+      "archive": "Arhivează",
+      "unarchive": "Dezarhivează",
+      "archived": "Arhivat",
+      "showArchived": "Arată arhivate",
+      "usedBy": "Folosit de: {{categories}}",
+      "unused": "Nu este activată pentru nicio categorie. Activează din fila \"Meniu\", la \"Editare categorie\".",
+      "noGroups": "Nu există încă grupe de opțiuni.",
+      "saveFailed": "Salvarea a eșuat"
     }
   }
 }

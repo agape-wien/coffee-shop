@@ -10,14 +10,29 @@
 // to the kitchen and pickup display. Parts transition independently: coffee can be PICKED_UP
 // while other items are still IN_PROGRESS.
 import prisma from '../lib/prisma.js'
-import type { Order, OrderPart } from '@coffee/shared'
+import { getDrinkOptionGroups, type Order, type OrderPart, type OrderRejectionCode } from '@coffee/shared'
 import { type Prisma } from '@prisma/client'
+import { getOptionGroups } from './menu.service.js'
 
 // Narrow Prisma query type so mapToResponse stays type-safe without any casts on fields.
-const ITEM_INCLUDE = {
+// Options are ordered by group, then option, so every screen lists them the same way.
+export const OPTIONS_INCLUDE = {
+  include: { option: true },
+  // Name tie-breaks match getOptionGroups, so staff screens list options like the dialog does
+  // even while everything still has the default sort order.
+  orderBy: [
+    { option: { group: { sortOrder: 'asc' } } },
+    { option: { group: { name: 'asc' } } },
+    { option: { sortOrder: 'asc' } },
+    { option: { name: 'asc' } },
+  ],
+} satisfies Prisma.OrderItem$optionsArgs
+
+export const ITEM_INCLUDE = {
   items: {
     include: {
       menuItem: { select: { id: true, name: true, type: true } },
+      options: OPTIONS_INCLUDE,
     },
   },
 } as const satisfies Prisma.OrderInclude
@@ -27,7 +42,11 @@ type OrderFull = Prisma.OrderGetPayload<{ include: typeof ITEM_INCLUDE }>
 // Converts a Prisma query result to the shared Order type. The enum casts on coffeeStatus
 // and otherStatus are safe because the DB enforces the PartStatus enum — Prisma just types
 // them as string at the TypeScript level when the field is nullable.
-function mapToResponse(order: OrderFull): Order {
+export const mapOrderOptions = (
+  rows: { option: { id: string; name: string; nameDe: string | null; nameRo: string | null } }[],
+) => rows.map(({ option: { id, name, nameDe, nameRo } }) => ({ id, name, nameDe, nameRo }))
+
+export function mapToResponse(order: OrderFull): Order {
   return {
     id: order.id,
     number: order.number,
@@ -45,6 +64,7 @@ function mapToResponse(order: OrderFull): Order {
       },
       quantity: item.quantity,
       notes: item.notes,
+      options: mapOrderOptions(item.options),
     })),
     createdAt: order.createdAt.toISOString(),
     updatedAt: order.updatedAt.toISOString(),
@@ -88,6 +108,21 @@ export async function getKitchenSnapshot(): Promise<Order[]> {
   return orders.map(mapToResponse)
 }
 
+// Tables that currently have an open order — whose Open tab needs a refreshed snapshot.
+export async function getActiveTableIds(): Promise<string[]> {
+  const rows = await prisma.order.findMany({
+    where: {
+      OR: [
+        { coffeeStatus: { in: [...ACTIVE_STATUSES] } },
+        { otherStatus: { in: [...ACTIVE_STATUSES] } },
+      ],
+    },
+    select: { tableId: true },
+    distinct: ['tableId'],
+  })
+  return rows.map((r) => r.tableId)
+}
+
 // Open orders for one table — the full set CartPanel needs to render the Open tab.
 export async function getTableSnapshot(tableId: string): Promise<Order[]> {
   const orders = await prisma.order.findMany({
@@ -118,26 +153,93 @@ export async function getOrder(orderId: string): Promise<Order | null> {
   return order ? mapToResponse(order) : null
 }
 
+// An order the server refuses because the menu no longer matches the cart. optionId /
+// menuItemId let the client name the offending entry in the viewer's language.
+export class OrderRejectedError extends Error {
+  constructor(
+    readonly code: OrderRejectionCode,
+    message: string,
+    readonly details: { optionId?: string; menuItemId?: string } = {},
+  ) {
+    super(message)
+  }
+}
+
+interface OrderLineInput {
+  menuItemId: string
+  quantity: number
+  notes?: string
+  optionIds?: string[]
+}
+
+// Rejects the whole order if any line references an option that does not exist, is archived or
+// sold out, does not apply to the drink, or doubles up in a "pick one" group.
+async function validateOptions(lines: OrderLineInput[]): Promise<void> {
+  if (!lines.some((l) => l.optionIds?.length)) return
+
+  const groups = await getOptionGroups()
+  const allOptions = new Map(groups.flatMap((g) => g.options.map((o) => [o.id, { option: o, group: g }])))
+  const items = await prisma.menuItem.findMany({
+    where: { id: { in: lines.map((l) => l.menuItemId) } },
+    include: { excludedGroups: true, category: { include: { optionGroups: true } } },
+  })
+
+  for (const line of lines) {
+    const item = items.find((i) => i.id === line.menuItemId)!
+    const shown = getDrinkOptionGroups(
+      groups,
+      item.category.optionGroups.map((c) => c.groupId),
+      item.excludedGroups.map((e) => e.groupId),
+    )
+    const usedSingleGroups = new Set<string>()
+    for (const optionId of new Set(line.optionIds)) {
+      const details = { optionId, menuItemId: item.id }
+      const found = allOptions.get(optionId)
+      if (!found) throw new OrderRejectedError('OPTION_UNKNOWN', 'An option does not exist', details)
+      const { option, group } = found
+      if (option.archived || group.archived) {
+        throw new OrderRejectedError('OPTION_ARCHIVED', `${option.name} is no longer offered`, details)
+      }
+      if (!option.available) {
+        throw new OrderRejectedError('OPTION_SOLD_OUT', `${option.name} is sold out`, details)
+      }
+      if (!shown.some((g) => g.id === group.id)) {
+        throw new OrderRejectedError('OPTION_NOT_FOR_DRINK', `${option.name} is not offered for ${item.name}`, details)
+      }
+      if (group.rule === 'SINGLE') {
+        if (usedSingleGroups.has(group.id)) {
+          throw new OrderRejectedError('OPTION_ONE_PER_GROUP', `Only one ${group.name} option per drink`, details)
+        }
+        usedSingleGroups.add(group.id)
+      }
+    }
+  }
+}
+
 // Creates an order from validated input. Validates that all referenced menu items are
-// available and that the table exists (if provided), then determines which parts to open
-// based on item types. coffeeStatus and otherStatus are set to PENDING only when the order
-// contains at least one item of that type; otherwise they remain null and are invisible
-// to the kitchen queue and pickup display for that part.
+// available, that the table exists and that the chosen options are allowed (all before the
+// daily counter is touched, so a rejected order consumes no number), then determines which
+// parts to open based on item types. coffeeStatus and otherStatus are set to PENDING only when
+// the order contains at least one item of that type; otherwise they remain null and are
+// invisible to the kitchen queue and pickup display for that part.
 export async function placeOrder(input: {
   tableId: string
   number?: number
-  items: { menuItemId: string; quantity: number; notes?: string }[]
+  items: OrderLineInput[]
 }): Promise<Order> {
   const uniqueIds = [...new Set(input.items.map(i => i.menuItemId))]
   const menuItems = await prisma.menuItem.findMany({
     where: { id: { in: uniqueIds }, available: true },
   })
   if (menuItems.length !== uniqueIds.length) {
-    throw new Error('One or more menu items are unavailable or do not exist')
+    const missing = uniqueIds.find((id) => !menuItems.some((m) => m.id === id))
+    throw new OrderRejectedError('ITEM_UNAVAILABLE', 'One or more menu items are unavailable or do not exist', { menuItemId: missing })
   }
 
   const table = await prisma.table.findUnique({ where: { id: input.tableId } })
-  if (!table) throw new Error('Table not found')
+  if (!table) throw new OrderRejectedError('TABLE_NOT_FOUND', 'Table not found')
+
+  await validateOptions(input.items)
 
   const menuItemMap = new Map(menuItems.map(m => [m.id, m]))
   const hasCoffee = input.items.some(i => menuItemMap.get(i.menuItemId)?.type === 'COFFEE')
@@ -169,6 +271,7 @@ export async function placeOrder(input: {
           menuItemId: item.menuItemId,
           quantity: item.quantity,
           notes: item.notes ?? null,
+          options: { create: [...new Set(item.optionIds)].map((optionId) => ({ optionId })) },
         })),
       },
     },
