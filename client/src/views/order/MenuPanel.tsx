@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Box from '@mui/material/Box'
 import Tabs from '@mui/material/Tabs'
@@ -28,7 +28,9 @@ function getLocalized(item: MenuItem, lang: string, field: 'description' | 'comp
 // of item cards. Tapping a card calls addItem, which either increments the existing
 // empty-notes line for that item or creates a new line (see orderStore for the grouping rule).
 export default function MenuPanel() {
-  const [selectedCat, setSelectedCat] = useState(0)
+  // By ID, not position: categories can be reordered while this screen is open, and the visible
+  // tab must not switch under the finger.
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const { snapshot } = useMenuStore()
   const { cart, addItem } = useOrderStore()
   const showDescription = useMenuDisplayStore((s) => s.showDescription)
@@ -36,6 +38,9 @@ export default function MenuPanel() {
   const showImage = useMenuDisplayStore((s) => s.showImage)
   const { i18n } = useTranslation()
   const lang = i18n.resolvedLanguage ?? 'en'
+
+  const firstId = snapshot?.categories[0]?.id
+  useEffect(() => { if (selectedId === null && firstId) setSelectedId(firstId) }, [selectedId, firstId])
 
   if (!snapshot) return null
 
@@ -45,13 +50,14 @@ export default function MenuPanel() {
   for (const line of cart) {
     cartMap.set(line.menuItem.id, (cartMap.get(line.menuItem.id) ?? 0) + line.quantity)
   }
+  const selectedCat = Math.max(0, snapshot.categories.findIndex((c) => c.id === selectedId))
   const category = snapshot.categories[selectedCat]
 
   return (
     <Box data-testid="menu-panel" sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <Tabs
         value={selectedCat}
-        onChange={(_, v: number) => setSelectedCat(v)}
+        onChange={(_, v: number) => setSelectedId(snapshot.categories[v]?.id ?? null)}
         variant="scrollable"
         scrollButtons="auto"
         sx={{ borderBottom: 1, borderColor: 'divider', flexShrink: 0, minHeight: 64, bgcolor: 'background.paper', position: 'relative', zIndex: 1 }}

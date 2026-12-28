@@ -11,7 +11,9 @@
     "coffee": "Coffee",
     "other": "Other",
     "serverError": "Could not reach server",
-    "reconnected": "Reconnected — state refreshed"
+    "reconnected": "Reconnected — state refreshed",
+    "reorder": "Reorder: {{name}}",
+    "listChanged": "The list changed in the meantime. Please try again."
   },
   "status": {
     "PENDING": "Waiting",
@@ -90,7 +92,6 @@
       "editCategory": "Edit category",
       "addCategoryTitle": "Add category",
       "name": "Name",
-      "sortOrder": "Sort order",
       "editItem": "Edit item",
       "addItemTitle": "Add item",
       "description": "Description",
@@ -249,10 +250,8 @@
       "unused": "Not switched on for any category. Do this in the Menu tab, under \"Edit category\".",
       "noGroups": "No option groups yet.",
       "saveFailed": "Saving failed",
-      "reorder": "Reorder: {{name}}",
       "milkGroup": "Milk group",
-      "milkLocked": "An option of this group has been ordered, so the milk setting can no longer change.",
-      "staleOrder": "The list changed in the meantime. Please try again."
+      "milkLocked": "An option of this group has been ordered, so the milk setting can no longer change."
     },
     "milk": {
       "conflict": "A drink can have only one milk group. These would get two: {{drinks}}.",

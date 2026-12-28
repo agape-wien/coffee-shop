@@ -4,10 +4,10 @@
 import type { Response, Router } from "express"
 import { z } from "zod"
 import type { Server as IoServer } from "socket.io"
-import { Prisma } from "@prisma/client"
 import type { ServerToClientEvents, ClientToServerEvents } from "@coffee/shared"
 import prisma from "../lib/prisma.js"
 import { serializable } from "../lib/serializable.js"
+import { APPEND, applyOrder, renumberGroups, renumberOptions } from "../services/positions.js"
 import * as orderService from "../services/order.service.js"
 import { getOptionGroups } from "../services/menu.service.js"
 import { MilkConflictError, withSingleMilkGroup } from "../services/milk.service.js"
@@ -38,9 +38,6 @@ const AvailabilitySchema = z.object({ available: z.boolean() })
 const MILK_NEEDS_SINGLE = { error: "Only a \"pick one\" group can be a milk group", code: "MILK_NEEDS_SINGLE" }
 const STALE_ORDER = { error: "The list changed in the meantime, please try again", code: "STALE_ORDER" }
 
-const sameIds = (rows: { id: string }[], ids: string[]): boolean =>
-  rows.length === ids.length && new Set(ids).size === ids.length && rows.every((r) => ids.includes(r.id))
-
 const sendFailure = (res: Response, err: unknown): void => {
   if (err instanceof MilkConflictError) {
     res.status(409).json({ error: err.message, code: "MILK_CONFLICT", details: err.details })
@@ -48,25 +45,6 @@ const sendFailure = (res: Response, err: unknown): void => {
   }
   res.status(500).json({ error: "Internal error", code: "DB_ERROR" })
 }
-
-// Positions among the active entries of a list are unique by construction: every write that
-// adds, removes or returns an entry renumbers them 1..n. Rows that already share a number keep
-// the order they are displayed in (by name) and get distinct numbers. Archived rows are left
-// alone; their old number means nothing, they are appended at the end when they come back.
-const DISPLAY_ORDER = [{ sortOrder: "asc" }, { name: "asc" }, { id: "asc" }] satisfies Prisma.OptionOrderByWithRelationInput[]
-
-const renumberGroups = async (tx: Prisma.TransactionClient): Promise<void> => {
-  const rows = await tx.optionGroup.findMany({ where: { archivedAt: null }, orderBy: DISPLAY_ORDER, select: { id: true } })
-  for (const [i, { id }] of rows.entries()) await tx.optionGroup.update({ where: { id }, data: { sortOrder: i + 1 } })
-}
-
-const renumberOptions = async (tx: Prisma.TransactionClient, groupId: string): Promise<void> => {
-  const rows = await tx.option.findMany({ where: { groupId, archivedAt: null }, orderBy: DISPLAY_ORDER, select: { id: true } })
-  for (const [i, { id }] of rows.entries()) await tx.option.update({ where: { id }, data: { sortOrder: i + 1 } })
-}
-
-// Sorts behind everything until the renumbering that follows gives it its real number.
-const APPEND = 1_000_000
 
 export function registerOptionRoutes(
   router: Router,
@@ -127,11 +105,7 @@ export function registerOptionRoutes(
     try {
       const saved = await serializable(async (tx) => {
         const active = await tx.optionGroup.findMany({ where: { archivedAt: null }, select: { id: true } })
-        if (!sameIds(active, result.data.ids)) return false
-        for (const [i, id] of result.data.ids.entries()) {
-          await tx.optionGroup.update({ where: { id }, data: { sortOrder: i + 1 } })
-        }
-        return true
+        return applyOrder(active, result.data.ids, (id, sortOrder) => tx.optionGroup.update({ where: { id }, data: { sortOrder } }))
       })
       if (!saved) {
         res.status(409).json(STALE_ORDER)
@@ -243,11 +217,7 @@ export function registerOptionRoutes(
           where: { groupId: req.params.id, archivedAt: null },
           select: { id: true },
         })
-        if (!sameIds(active, result.data.ids)) return false
-        for (const [i, id] of result.data.ids.entries()) {
-          await tx.option.update({ where: { id }, data: { sortOrder: i + 1 } })
-        }
-        return true
+        return applyOrder(active, result.data.ids, (id, sortOrder) => tx.option.update({ where: { id }, data: { sortOrder } }))
       })
       if (!saved) {
         res.status(409).json(STALE_ORDER)

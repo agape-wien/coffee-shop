@@ -324,7 +324,9 @@ function CartLineItem({ line: l, onQuantity, onCustomize }: CartLineItemProps) {
             </Typography>
             <IconButton
               aria-label={t('order.customize', { item: l.menuItem.name })}
-              onClick={() => setOpen(true)}
+              // Blur first: a button that keeps focus beats the dialog's autoFocus on the note,
+              // so the keyboard would not open the way it does when the name is tapped.
+              onClick={(e) => { e.currentTarget.blur(); setOpen(true) }}
               sx={{ width: 48, height: 48, flexShrink: 0 }}
             ><EditIcon /></IconButton>
           </Box>

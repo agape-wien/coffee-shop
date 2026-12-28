@@ -7,6 +7,9 @@
     "node": ">=25.9.0"
   },
   "scripts": {
+    "test:unit": "node --test packages/shared/test/options.test.ts",
+    "test:e2e:up": "docker compose -f docker-compose.test.yaml up -d --build --wait",
+    "test:e2e:down": "docker compose -f docker-compose.test.yaml down",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui"
   },

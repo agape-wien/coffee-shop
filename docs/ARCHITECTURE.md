@@ -60,7 +60,7 @@ Source of truth: `server/prisma/schema.prisma`
 - **One resolver.** `getDrinkOptionGroups()` in `@coffee/shared` answers "which groups does this drink show" for the dialog and for order validation.
 - **Milk group.** Every option of a `replacesMilk` group is a milk type. Only `SINGLE` groups can be one, and a drink gets at most one: `withSingleMilkGroup()` (`services/milk.service.ts`) re-checks all drinks inside the writing transaction and rolls back with `409 MILK_CONFLICT`. `hideOnConflict: <groupId>` excludes that group on the conflicting drinks in the same transaction.
 - **Effect lock.** `OptionGroup.replacesMilk` cannot change once any option of the group is on an order; `Option.extraEspresso` cannot change once that option is. Options cannot move between groups. Bulk-deleting the orders unlocks again. Effects are stored only; no summary reads them yet.
-- **Positions.** `sortOrder` of groups and options is server-assigned. Each create, reorder, archive and unarchive renumbers the active entries 1..n in a serializable transaction (retried on write conflicts).
+- **Positions.** `sortOrder` of categories, items, groups and options is server-assigned (`services/positions.ts`). Each create, reorder, delete, move, archive and unarchive renumbers the list 1..n in a serializable transaction (retried on write conflicts).
 - Deleting a category or item cascades to its group assignments / exclusions.
 
 ### Core tables
@@ -209,6 +209,8 @@ GET    /api/v1/management/categories
 POST   /api/v1/management/categories
 PUT    /api/v1/management/categories/:id
 DELETE /api/v1/management/categories/:id
+PUT    /api/v1/management/categories/order            { ids } all categories; 409 STALE_ORDER
+PUT    /api/v1/management/categories/:id/items/order  { ids } all items of the category; 409 STALE_ORDER
 
 GET    /api/v1/management/items
 POST   /api/v1/management/items

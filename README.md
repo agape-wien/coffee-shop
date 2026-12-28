@@ -100,23 +100,32 @@ docker compose logs -f server # tail server logs
 
 ### Running tests
 
-Tests run on the host machine against the running dev server. They open a real Chromium browser and exercise the full stack — ordering, real-time socket updates, barista/counter flows.
+All commands work in Git Bash on Windows, run from the repository folder.
 
-**One-time setup** (after cloning, or after `npm install` adds new packages):
+**Unit tests** (shared logic, nothing else needed):
 ```bash
-npm install                        # installs Playwright on the host
-npx playwright install chromium    # downloads the browser binary (~150 MB)
+npm run test:unit
 ```
 
-**Running tests:**
-```bash
-# Dev server must be running first (docker compose up -d)
+**End-to-end tests** run in Chromium on your machine against a **separate, disposable stack** (`docker-compose.test.yaml`): app on port 3101, its own in-memory database on port 5433, seeded on every start. Your dev stack and its data are not touched and may keep running. Docker Desktop must be running.
 
-npm run test:e2e          # headless, results in terminal
-npm run test:e2e:ui       # interactive Playwright UI — shows browser, step-by-step
+One-time setup (again after `npm install` adds packages or the database schema changes):
+```bash
+npm install                        # Playwright and the Prisma library on the host
+npm run db:generate -w server      # Prisma client; the tests use it to clean up
+npx playwright install chromium    # browser binary (~150 MB)
 ```
 
-Tests are in `e2e/` and run sequentially against a live DB. They place real orders — intentional and harmless on a dev instance. Never run the test suite against production.
+Each run:
+```bash
+npm run test:e2e:up       # build and start the test stack, waits until it is healthy
+npm run test:e2e          # headless; or: npm run test:e2e:ui
+npm run test:e2e:down     # stop it and throw its database away
+```
+
+`test:e2e:up` rebuilds the image; if you changed `server/src` while the stack was already running, run `down` and `up` again.
+
+The suite refuses to start unless the server is local, identifies itself as a test instance and uses a local database whose name ends in `_e2e`. It can therefore not be pointed at the dev or production database. Tests in `01` and `02` use the seeded menu and leave their orders behind; the others create their own menu entries and remove them afterwards.
 
 ---
 

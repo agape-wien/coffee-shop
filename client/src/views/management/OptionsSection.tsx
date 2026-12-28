@@ -104,7 +104,7 @@ const OptionsSection = ({ token }: { token: string }) => {
           })
         } else {
           setError(json.code === "STALE_ORDER"
-            ? t("management.options.staleOrder")
+            ? t("common.listChanged")
             : json.error ?? t("management.options.saveFailed"))
         }
       }
@@ -238,7 +238,7 @@ const OptionsSection = ({ token }: { token: string }) => {
         </Box>
         <SortableList ids={active.map((o) => o.id)} onReorder={(ids) => reorderOptions(group.id, ids)}>
           {active.map((option) => (
-            <SortableRow key={option.id} id={option.id} label={t("management.options.reorder", { name: localizedName(option, lang) })}>
+            <SortableRow key={option.id} id={option.id} label={t("common.reorder", { name: localizedName(option, lang) })}>
               {(optionHandle) => renderOption(option, group.id, optionHandle)}
             </SortableRow>
           ))}
@@ -283,7 +283,7 @@ const OptionsSection = ({ token }: { token: string }) => {
 
       <SortableList ids={visible.filter((g) => !g.archived).map((g) => g.id)} onReorder={reorderGroups}>
         {visible.filter((g) => !g.archived).map((group) => (
-          <SortableRow key={group.id} id={group.id} label={t("management.options.reorder", { name: localizedName(group, lang) })}>
+          <SortableRow key={group.id} id={group.id} label={t("common.reorder", { name: localizedName(group, lang) })}>
             {(handle) => renderGroup(group, handle)}
           </SortableRow>
         ))}

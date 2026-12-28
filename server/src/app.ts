@@ -37,7 +37,9 @@ export async function mountRoutes(
   app.use('/uploads', express.static(uploadsPath))
 
   app.get('/api/v1/health', (_req, res) => {
-    res.json({ ok: true })
+    // e2e is true only on the disposable test stack (docker-compose.test.yaml). The test suite
+    // refuses to run against a server that does not say so.
+    res.json({ ok: true, e2e: process.env.E2E_TEST_INSTANCE === 'true' })
   })
   app.use('/api/v1/auth', authRouter)
   app.use('/api/v1/menu', menuRouter)

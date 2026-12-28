@@ -11,7 +11,9 @@
     "coffee": "Kaffee",
     "other": "Sonstiges",
     "serverError": "Server nicht erreichbar",
-    "reconnected": "Verbunden — Status aktualisiert"
+    "reconnected": "Verbunden — Status aktualisiert",
+    "reorder": "Verschieben: {{name}}",
+    "listChanged": "Die Liste wurde inzwischen geändert. Bitte erneut versuchen."
   },
   "status": {
     "PENDING": "Wartend",
@@ -90,7 +92,6 @@
       "editCategory": "Kategorie bearbeiten",
       "addCategoryTitle": "Kategorie hinzufügen",
       "name": "Name",
-      "sortOrder": "Sortierfolge",
       "editItem": "Artikel bearbeiten",
       "addItemTitle": "Artikel hinzufügen",
       "description": "Beschreibung",
@@ -249,10 +250,8 @@
       "unused": "Für keine Kategorie eingeschaltet. Das geht im Tab \"Speisekarte\" unter \"Kategorie bearbeiten\".",
       "noGroups": "Noch keine Optionsgruppen.",
       "saveFailed": "Speichern fehlgeschlagen",
-      "reorder": "Verschieben: {{name}}",
       "milkGroup": "Milchgruppe",
-      "milkLocked": "Eine Option dieser Gruppe wurde schon bestellt, die Milcheinstellung kann nicht mehr geändert werden.",
-      "staleOrder": "Die Liste wurde inzwischen geändert. Bitte erneut versuchen."
+      "milkLocked": "Eine Option dieser Gruppe wurde schon bestellt, die Milcheinstellung kann nicht mehr geändert werden."
     },
     "milk": {
       "conflict": "Ein Getränk kann nur eine Milchgruppe haben. Diese hätten zwei: {{drinks}}.",

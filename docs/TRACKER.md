@@ -39,7 +39,8 @@ Work through these in order. Each is independent; no blockers between them.
 - Options shown on barista, counter, Open tab and order history
 - Migrations `20261228000000_add_drink_options` and `20261228100000_move_milk_flag_to_group`
 - Follow-up: milk effect moved from option to group (one milk group per drink); drag and drop ordering (`@dnd-kit`) replaces the sort number fields for groups and options
-- Known, not fixed: categories and menu items still take typed sort numbers. Items with equal numbers have no tie-breaker and reshuffle after an edit
+- Categories and menu items use the same drag and drop; typed sort numbers are gone. Equal numbers left from before are shown by name and become unique with the next create, delete or drag in that list
+- E2E suite runs on its own stack (`docker-compose.test.yaml`); unit tests for the shared option logic (`npm run test:unit`)
 
 ### Planning
 - [x] Design principles and vision — `docs/SOUL.md`
@@ -568,6 +569,7 @@ Full task breakdown per phase: see `docs/PLANNING.md`
 | Milk effect on the group, one milk group per drink | `OptionGroup.replacesMilk`, `SINGLE` only | Per option it allowed two "replacing" choices on one drink, and a half-flagged Milk group. On the group, "which milk does this drink use" has exactly one answer. |
 | Drag and drop instead of sort numbers (groups, options) | `@dnd-kit`, server renumbers | Typed numbers allowed duplicates, whose order then silently fell back to the name. HTML5 drag events do not work with touch. |
 | Second migration instead of editing the first | `20261228100000` | The first one was already pushed; a database that had applied it through `migrate deploy` would never re-run an edited file. |
+| E2E tests on a disposable stack | `docker-compose.test.yaml`, guard in `e2e/global-setup.ts` (`/health` reports `e2e: true`) | The suite used to run against the dev server: it placed orders and reset the order counter there. Tests that also delete rows must be unable to reach real data. |
 | Option names as columns | `name`, `nameDe`, `nameRo` instead of a translation table like `MenuItemTranslation` | One short string per language, saved atomically with the row. |
 | Order-level notes removed | `Order.notes` dropped from UI, store, API, service, shared types, and DB column | Unnecessary complexity — item-level notes (`OrderItem.notes`) cover all real modifier use cases (milk type, temperature, extras). An order note had no defined recipient and would have required display space in every view. |
 | Collapsible item notes | Notes field hidden by default; tap item name to expand; collapses on blur if left empty | Keeps the cart compact for the common case (no modifiers). Staff who need notes tap the name; the field disappears if unused, leaving no visual noise. |

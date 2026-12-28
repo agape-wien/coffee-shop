@@ -29,11 +29,11 @@ Displays the full menu in a category accordion. Each category can be expanded to
 - Edit button
 - Delete button
 
-**Adding a category:** Click the **+ Category** button at the top of the tab. A dialog opens asking for name, sort order and which option groups drinks of this category offer (see Options tab).
+**Adding a category:** Click the **+ Category** button at the top of the tab. A dialog opens asking for name and which option groups drinks of this category offer (see Options tab).
 
 **Editing a category:** Click the edit icon on the category row. Same dialog, pre-filled.
 
-**Sort order:** Controls the display sequence in the menu. Categories with lower sort order values appear first. New categories default to sort order 1.
+**Order:** drag the handle (six dots) beside a category, or beside an item inside it, to change the sequence on the ordering screen; it works with mouse and finger, and with the keyboard (focus the handle, Space, arrow keys, Space). New entries go to the end. An item moved to another category (in its edit dialog) goes to the end there.
 
 **Deleting a category:** Blocked if the category contains any items. The system returns a conflict error and the deletion does not proceed. Remove or move all items first.
 
@@ -62,7 +62,6 @@ Within each expanded category, items are listed as rows showing:
 | Type | COFFEE or OTHER — determines which kitchen screen handles the item |
 | EE (espresso equivalent) | Decimal; number of espresso portions per serving; used in order summary stats |
 | ME (milk equivalent, ml) | Decimal; milk per serving in ml; used in order summary stats |
-| Sort order | Controls display order within the category; defaults to 1 |
 | Available | Whether the item is shown on the ordering screen |
 | Options shown for this item | The category's option groups. Untick one to hide it for this drink only |
 
@@ -262,6 +261,7 @@ A text field for the base URL used when generating QR codes in the Tables tab. L
 | Archive an option | Gone from ordering; still shown on old orders |
 | Edit the stock effect of an ordered option or group | Field disabled |
 | Drag an option above another | New order on open ordering screens immediately |
+| Drag a category or item | New order on open ordering screens immediately; the selected tab stays selected |
 | Switch a second milk group on for a category with drinks | Refused, drinks listed |
 | Untick a group on a drink | That drink no longer offers it; others in the category do |
 | Toggle item availability off | Item disappears from ordering screen immediately |

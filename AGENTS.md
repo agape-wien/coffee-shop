@@ -84,7 +84,7 @@ Pressing a menu card increments the accumulator line: the `CartLine` for that it
 ### Drink options
 Predefined modifiers live in option groups (`SINGLE` = pick one, `MULTI` = pick any), switched on per category; a drink can only opt out of a group. Which groups a drink shows is decided **only** by `getDrinkOptionGroups()` in `packages/shared/src/options.ts` (client dialog and server validation both use it). Groups and options are archived, never deleted: order lines reference them by ID with no name snapshot.
 
-A drink has at most one **milk group** (`OptionGroup.replacesMilk`, `SINGLE` only). Any management write that changes which groups a drink shows must run inside `withSingleMilkGroup()`. `sortOrder` of groups and options is assigned by the server (unique among active entries, changed by drag and drop); never accept it from a client. Category and menu item `sortOrder` are still typed numbers.
+A drink has at most one **milk group** (`OptionGroup.replacesMilk`, `SINGLE` only). Any management write that changes which groups a drink shows must run inside `withSingleMilkGroup()`. `sortOrder` of categories, menu items, groups and options is assigned by the server (unique within its list, changed by drag and drop, see `services/positions.ts`); never accept it from a client.
 
 ### Order number override
 When staff type a custom number before placing (for paper block changes mid-shift), the server upserts the daily counter to that value so auto-increment resumes from override+1. `GET /api/v1/orders/next-number` is read-only — it previews the next number but does not consume one.
@@ -170,6 +170,9 @@ This project is also a learning exercise. That changes how feedback works:
 - **No sugarcoating.** If something is wrong, say it's wrong. If a decision has a real downside, name the downside.
 - **Justify unconventional choices.** Whenever something non-standard is chosen, write the rationale in a code comment or in `docs/TRACKER.md`. Future sessions need to understand *why*, not just *what*.
 - **Push back on scope creep.** If a new idea conflicts with the design principles in the "Design principles" section above (speed, real conditions, failure visibility, progressive disclosure, real-time as feature), name the conflict.
+
+## Tests
+`npm run test:unit` and `npm run test:e2e` (README, "Running tests"). E2E runs only against the disposable stack in `docker-compose.test.yaml`; `e2e/global-setup.ts` refuses anything else. New tests use the `shop` fixture (`e2e/fixtures.ts`), which tags and removes what it creates.
 
 ## Key files to know
 - `packages/shared/src/types.ts` — canonical type definitions for all domains

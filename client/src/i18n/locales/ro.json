@@ -11,7 +11,9 @@
     "coffee": "Cafea",
     "other": "Altele",
     "serverError": "Nu s-a putut contacta serverul",
-    "reconnected": "Reconectat — stare actualizată"
+    "reconnected": "Reconectat — stare actualizată",
+    "reorder": "Mută: {{name}}",
+    "listChanged": "Lista s-a modificat între timp. Încearcă din nou."
   },
   "status": {
     "PENDING": "În așteptare",
@@ -92,7 +94,6 @@
       "editCategory": "Editare categorie",
       "addCategoryTitle": "Adăugare categorie",
       "name": "Nume",
-      "sortOrder": "Ordine sortare",
       "editItem": "Editare produs",
       "addItemTitle": "Adăugare produs",
       "description": "Descriere",
@@ -251,10 +252,8 @@
       "unused": "Nu este activată pentru nicio categorie. Activează din fila \"Meniu\", la \"Editare categorie\".",
       "noGroups": "Nu există încă grupe de opțiuni.",
       "saveFailed": "Salvarea a eșuat",
-      "reorder": "Mută: {{name}}",
       "milkGroup": "Grupă de lapte",
-      "milkLocked": "O opțiune din această grupă a fost deja comandată, setarea pentru lapte nu mai poate fi modificată.",
-      "staleOrder": "Lista s-a modificat între timp. Încearcă din nou."
+      "milkLocked": "O opțiune din această grupă a fost deja comandată, setarea pentru lapte nu mai poate fi modificată."
     },
     "milk": {
       "conflict": "O băutură poate avea o singură grupă de lapte. Acestea ar avea două: {{drinks}}.",
