@@ -42,6 +42,8 @@ const CustomizeDialog = ({ line, groups, onClose, onSave }: Props) => {
   const chosen = offered.filter((o) => isSelected(o.id))
   // Without a change there is nothing to split off, and a split would merge straight back.
   const changed = !sameChoice(line, notes.trim(), chosen)
+  // Forget a picked number once the change is undone, or it would silently return with the next one.
+  if (!changed && count !== null) setCount(null)
   const applyTo = changed ? Math.min(count ?? line.quantity, line.quantity) : line.quantity
 
   const toggle = (group: OptionGroup, option: DrinkOption) => {
