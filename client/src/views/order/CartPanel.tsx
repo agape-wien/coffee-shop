@@ -336,7 +336,7 @@ function CartLineItem({ line: l, onQuantity, onCustomize }: CartLineItemProps) {
               onClick={() => onQuantity(l.quantity - 1)}
               sx={{ minWidth: 48, minHeight: 48, px: 0 }}
             ><RemoveIcon /></Button>
-            <Typography sx={{ minWidth: 24, textAlign: 'center', fontWeight: 'bold', fontSize: 'var(--fs-primary)' }}>
+            <Typography data-testid="cart-quantity" sx={{ minWidth: 24, textAlign: 'center', fontWeight: 'bold', fontSize: 'var(--fs-primary)' }}>
               {l.quantity}
             </Typography>
             <Button

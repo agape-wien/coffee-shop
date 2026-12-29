@@ -67,7 +67,8 @@
       "OPTION_SOLD_OUT": "\"{{option}}\" ist ausverkauft. Bitte die Zeile \"{{item}}\" bearbeiten und erneut versuchen.",
       "OPTION_NOT_FOR_DRINK": "\"{{option}}\" wird für \"{{item}}\" nicht angeboten. Bitte die Zeile bearbeiten und erneut versuchen.",
       "OPTION_ONE_PER_GROUP": "\"{{item}}\" hat zwei Optionen, wo nur eine erlaubt ist (\"{{option}}\"). Bitte die Zeile bearbeiten und erneut versuchen."
-    }
+    },
+    "applyHint": "Ändern Sie eine Option oder die Notiz, um sie nur auf einige Getränke anzuwenden."
   },
   "management": {
     "title": "Verwaltung",

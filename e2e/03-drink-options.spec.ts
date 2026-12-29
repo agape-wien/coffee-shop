@@ -55,9 +55,84 @@ test("apply to X of Y splits the line; a customized line is never added to", asy
   await expect(lines).toHaveCount(2)
   await addItem(page, m.cappuccino.name)
   await expect(lines).toHaveCount(2)
-  await expect(lines.nth(0)).toContainText("3")
+  await expect(lines.getByTestId("cart-quantity")).toHaveText(["3", "1"])
   await expect(lines.nth(1)).toContainText(m.oat.name)
-  await expect(lines.nth(1)).toContainText("1")
+})
+
+test("apply to X of Y is only offered once options or the note differ", async ({ page, shop }) => {
+  const m = await shop.standardMenu()
+  await openOrderScreen(page, m.bar)
+  for (let i = 0; i < 3; i++) await addItem(page, m.cappuccino.name)
+  await openCustomize(page, m.cappuccino)
+
+  const fewer = dialog(page).getByRole("button", { name: "Fewer drinks" })
+  const applyTo = dialog(page).getByTestId("apply-to")
+  const hint = dialog(page).getByText("Change an option or the note")
+  await expect(fewer).toBeDisabled()
+  await expect(hint).toBeVisible()
+
+  await optionButton(page, m.oat).click()
+  await expect(hint).toHaveCount(0)
+  await fewer.click()
+  await expect(applyTo).toHaveText("Apply to 2 of 3")
+  await optionButton(page, m.oat).click() // back to what the line has
+  await expect(fewer).toBeDisabled()
+  await expect(applyTo).toHaveText("Apply to 3 of 3")
+
+  // a note alone is a change and splits
+  await dialog(page).getByPlaceholder("Notes (e.g. oat milk, no sugar)").fill("extra hot")
+  await fewer.click()
+  await fewer.click()
+  await saveDialog(page)
+  const lines = getCartLine(page, m.cappuccino.name)
+  await expect(lines.getByTestId("cart-quantity")).toHaveText(["2", "1"])
+  await expect(lines.nth(1)).toContainText("extra hot")
+})
+
+test("lines with the same options and no note merge into the existing one", async ({ page, shop }) => {
+  const m = await shop.standardMenu()
+  await openOrderScreen(page, m.bar)
+  const lines = getCartLine(page, m.cappuccino.name)
+  const quantities = lines.getByTestId("cart-quantity")
+  // Opens line n, toggles the options and saves for `count` of its drinks.
+  const edit = async (n: number, options: typeof m.oat[], count: number, of: number) => {
+    await lines.nth(n).getByRole("button", { name: `Edit ${m.cappuccino.name}` }).click()
+    for (const option of options) await optionButton(page, option).click()
+    for (let i = of; i > count; i--) await dialog(page).getByRole("button", { name: "Fewer drinks" }).click()
+    await saveDialog(page)
+  }
+
+  // one with sugar, five with oat
+  for (let i = 0; i < 6; i++) await addItem(page, m.cappuccino.name)
+  await edit(0, [m.oat], 5, 6)
+  await edit(0, [m.sugar], 1, 1)
+  await expect(quantities).toHaveText(["1", "5"])
+
+  // two of the oat ones become sugar instead: they join the first line
+  await edit(1, [m.oat, m.sugar], 2, 5)
+  await expect(quantities).toHaveText(["3", "3"])
+  await expect(lines.nth(0)).toContainText(m.sugar.name)
+  await expect(lines.nth(0)).not.toContainText(m.oat.name)
+
+  // picked in the opposite order, both still count as the same set
+  await edit(0, [m.oat], 3, 3) // sugar, then oat
+  await edit(1, [m.sugar], 3, 3) // oat, then sugar
+  await expect(quantities).toHaveText(["6"])
+
+  // identical notes keep lines apart
+  for (let i = 0; i < 2; i++) await addItem(page, m.cappuccino.name)
+  for (const n of [1, 0]) {
+    await lines.nth(n).getByRole("button", { name: `Edit ${m.cappuccino.name}` }).click()
+    if (n === 1) for (const option of [m.oat, m.sugar]) await optionButton(page, option).click()
+    await dialog(page).getByPlaceholder("Notes (e.g. oat milk, no sugar)").fill("same note")
+    await saveDialog(page)
+  }
+  await expect(quantities).toHaveText(["6", "2"])
+
+  const response = page.waitForResponse((r) => r.url().endsWith("/api/v1/orders") && r.request().method() === "POST")
+  await placeOrder(page)
+  const order = (await (await response).json() as { data: { items: { quantity: number }[] } }).data
+  expect(order.items.map((i) => i.quantity).sort()).toEqual([2, 6])
 })
 
 test("options and note show on every staff screen, by ID and in the viewer's language", async ({ screen, shop }) => {

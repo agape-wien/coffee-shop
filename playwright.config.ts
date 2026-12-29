@@ -11,7 +11,10 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   timeout: 20_000,
+  // CI keeps an HTML report (uploaded when a run fails) with a trace of each failed test.
+  reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
+    trace: process.env['CI'] ? 'retain-on-failure' : 'off',
     // The disposable stack from `npm run test:e2e:up`, never the dev server.
     baseURL: BASE_URL,
     // Landscape tablet viewport — closest to real usage.

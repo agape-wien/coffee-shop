@@ -4,6 +4,7 @@
 import { create } from 'zustand'
 import type { DrinkOption, MenuItem, OrderRejectionCode } from '@coffee/shared'
 import { BAR_TABLE_ID } from '@coffee/shared'
+import { applyCustomization, isPlain, type CartLine } from './cartLines.js'
 
 // crypto.randomUUID() requires a secure context (HTTPS or localhost).
 // On plain HTTP over a local network IP the API is absent, so we fall back to
@@ -19,27 +20,7 @@ function newLineId(): string {
   })
 }
 
-// Each cart entry is a separate line, not just a quantity on a menu item.
-// This is intentional: the same item can appear multiple times with different options or notes
-// (e.g. two flat whites — one cold milk, one oat milk). lineId is a client-only UUID
-// used as the stable React key and store operation target. It is never sent to the server.
-export interface CartLine {
-  lineId: string
-  menuItem: MenuItem
-  quantity: number
-  notes: string
-  // Copies taken at selection time, so the line can still name an option that has since been
-  // archived. Only the IDs are sent to the server.
-  options: DrinkOption[]
-}
-
-// A line without options and notes: the only kind a menu card press may add to.
-const isPlain = (l: CartLine): boolean => l.notes === '' && l.options.length === 0
-
-const sameChoice = (l: CartLine, notes: string, options: DrinkOption[]): boolean =>
-  l.notes === notes &&
-  l.options.length === options.length &&
-  options.every((o) => l.options.some((p) => p.id === o.id))
+export type { CartLine }
 
 const REJECTION_CODES: OrderRejectionCode[] = [
   'ITEM_UNAVAILABLE', 'TABLE_NOT_FOUND', 'OPTION_UNKNOWN', 'OPTION_ARCHIVED',
@@ -112,22 +93,11 @@ export const useOrderStore = create<OrderState>((set, get) => ({
     }))
   },
 
-  // Applies notes and options to `count` drinks of a line. Fewer than the line's quantity
-  // splits it: the remainder keeps what it had, the customized drinks become a new line below.
+  // A dialog save: splits and merges lines as described in cartLines.ts.
   customizeLine: (lineId, notes, options, count) =>
     set((state) => {
-      const line = state.cart.find((l) => l.lineId === lineId)
-      if (!line || sameChoice(line, notes, options)) return {}
-      const changed = count >= line.quantity
-        ? [{ ...line, notes, options }]
-        : [
-            { ...line, quantity: line.quantity - count },
-            { ...line, lineId: newLineId(), quantity: count, notes, options },
-          ]
-      return {
-        cart: state.cart.flatMap((l) => (l.lineId === lineId ? changed : [l])),
-        submitError: null,
-      }
+      const cart = applyCustomization(state.cart, lineId, notes, options, count, newLineId)
+      return cart === state.cart ? {} : { cart, submitError: null }
     }),
 
   setTableId: (id) => set({ tableId: id }),

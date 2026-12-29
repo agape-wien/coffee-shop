@@ -67,7 +67,8 @@
       "OPTION_SOLD_OUT": "\"{{option}}\" is sold out. Edit the \"{{item}}\" line and try again.",
       "OPTION_NOT_FOR_DRINK": "\"{{option}}\" is not offered for \"{{item}}\". Edit that line and try again.",
       "OPTION_ONE_PER_GROUP": "\"{{item}}\" has two options where only one is allowed (\"{{option}}\"). Edit that line and try again."
-    }
+    },
+    "applyHint": "Change an option or the note to apply it to only some drinks."
   },
   "management": {
     "title": "Management",

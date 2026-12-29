@@ -16,7 +16,7 @@ import AddIcon from "@mui/icons-material/Add"
 import CheckIcon from "@mui/icons-material/Check"
 import RemoveIcon from "@mui/icons-material/Remove"
 import { localizedName, type DrinkOption, type OptionGroup } from "@coffee/shared"
-import type { CartLine } from "../../stores/orderStore.js"
+import { sameChoice, type CartLine } from "../../stores/cartLines.js"
 
 type Props = {
   line: CartLine
@@ -32,12 +32,17 @@ const CustomizeDialog = ({ line, groups, onClose, onSave }: Props) => {
   const [selected, setSelected] = useState<DrinkOption[]>(line.options)
   // null = "all", so the default follows the quantity instead of freezing it.
   const [count, setCount] = useState<number | null>(null)
-  const applyTo = Math.min(count ?? line.quantity, line.quantity)
 
   const isSelected = (id: string) => selected.some((o) => o.id === id)
   const offered = groups.flatMap((g) => g.options)
   // Picked earlier, then archived or switched off for this drink: dropped on save.
   const gone = selected.filter((s) => !offered.some((o) => o.id === s.id))
+
+  // What Save would store: the selection minus anything no longer offered.
+  const chosen = offered.filter((o) => isSelected(o.id))
+  // Without a change there is nothing to split off, and a split would merge straight back.
+  const changed = !sameChoice(line, notes.trim(), chosen)
+  const applyTo = changed ? Math.min(count ?? line.quantity, line.quantity) : line.quantity
 
   const toggle = (group: OptionGroup, option: DrinkOption) => {
     if (isSelected(option.id)) {
@@ -49,7 +54,7 @@ const CustomizeDialog = ({ line, groups, onClose, onSave }: Props) => {
   }
 
   const save = () => {
-    onSave(notes.trim(), offered.filter((o) => isSelected(o.id)), applyTo)
+    onSave(notes.trim(), chosen, applyTo)
     onClose()
   }
 
@@ -110,7 +115,7 @@ const CustomizeDialog = ({ line, groups, onClose, onSave }: Props) => {
             <Button
               variant="outlined"
               aria-label={t("order.applyFewer")}
-              disabled={applyTo <= 1}
+              disabled={!changed || applyTo <= 1}
               onClick={() => setCount(applyTo - 1)}
               sx={{ minWidth: 48, minHeight: 48, px: 0 }}
             ><RemoveIcon /></Button>
@@ -120,11 +125,16 @@ const CustomizeDialog = ({ line, groups, onClose, onSave }: Props) => {
             <Button
               variant="outlined"
               aria-label={t("order.applyMore")}
-              disabled={applyTo >= line.quantity}
+              disabled={!changed || applyTo >= line.quantity}
               onClick={() => setCount(applyTo + 1)}
               sx={{ minWidth: 48, minHeight: 48, px: 0 }}
             ><AddIcon /></Button>
           </Box>
+        )}
+        {line.quantity > 1 && !changed && (
+          <Typography color="text.secondary" textAlign="center" sx={{ fontSize: "var(--fs-small)", mt: 0.5 }}>
+            {t("order.applyHint")}
+          </Typography>
         )}
       </DialogContent>
       <DialogActions>

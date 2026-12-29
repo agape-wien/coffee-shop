@@ -68,7 +68,8 @@
       "OPTION_SOLD_OUT": "\"{{option}}\" este epuizat. Editează rândul \"{{item}}\" și încearcă din nou.",
       "OPTION_NOT_FOR_DRINK": "\"{{option}}\" nu este oferit pentru \"{{item}}\". Editează rândul și încearcă din nou.",
       "OPTION_ONE_PER_GROUP": "\"{{item}}\" are două opțiuni unde este permisă doar una (\"{{option}}\"). Editează rândul și încearcă din nou."
-    }
+    },
+    "applyHint": "Schimbă o opțiune sau nota pentru a o aplica doar la unele băuturi."
   },
   "management": {
     "title": "Management",
