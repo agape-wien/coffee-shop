@@ -15,18 +15,27 @@
 
 ## Next up
 
-Work through these in order. Each is independent; no blockers between them.
+Work through these in order.
 
-1. **Item 11 — Per-device settings** (new `DeviceConfig` DB table + `PUT /api/v1/device-config/:deviceId`)
+1. **Check the drink options release on the Pi** — back up the database before the Pi's next boot (it pulls `main` and runs the migrations then). Afterwards create the option groups, switch them on per category, and try drag and drop and the note keyboard on a real tablet or phone (touch is only emulated in tests). Set the milk group and espresso portions correctly from the start: they lock after the first order.
+
+2. **Drink options, step two** — statistics per option / milk type, and use the milk group / `extraEspresso` in the order summaries.
+
+3. **Item 11 — Per-device settings** (new `DeviceConfig` DB table + `PUT /api/v1/device-config/:deviceId`)
    Depends on item 9 (font sizes in DB). UUID in localStorage identifies device. Settings modal (top-left button on every view) for font size, language, dark mode. Device values win over AdminConfig global defaults. Pickup language excluded from per-device override.
 
-2. **Item 12 — Table label on counter pickup badges** (`client/src/views/CounterView.tsx`)
+4. **Item 12 — Table label on counter pickup badges** (`client/src/views/CounterView.tsx`)
    For non-bar orders, append table label to the badge: `42 C · Table 4`. Requires threading `tableId` / `tableLabel` through to the `DonePart` interface. Bar orders unchanged. `/pickup` screen excluded.
 
-3. **Item 13 — Ready indicator on Open tab** (`client/src/views/order/CartPanel.tsx`)
+5. **Item 13 — Ready indicator on Open tab** (`client/src/views/order/CartPanel.tsx`)
    Coloured dot or badge on the Open tab when any open order for the current table has a DONE part. Clears when all DONE parts are delivered. The existing `order:updated` subscription already drives the state — no new socket work needed.
 
-4. **Drink options, step two** — statistics per option / milk type, and use the milk group / `extraEspresso` in the order summaries.
+### Open issues (noticed during the options work, not fixed)
+- No data-integrity audit has been run on the new write paths (options, ordering, drag and drop positions).
+- Deleting a drink that has orders fails silently: the server returns 404 and the UI ignores it (`management.ts`, `MenuSection.tsx`).
+- The Open tab does not re-join its live-update room after a reconnect (`CartPanel.tsx`).
+- `npm ci` reports 26 dependency vulnerabilities, 2 of them critical.
+- A red CI run does not stop the Pi from pulling `main`.
 
 ---
 

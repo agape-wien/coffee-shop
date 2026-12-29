@@ -172,7 +172,7 @@ This project is also a learning exercise. That changes how feedback works:
 - **Push back on scope creep.** If a new idea conflicts with the design principles in the "Design principles" section above (speed, real conditions, failure visibility, progressive disclosure, real-time as feature), name the conflict.
 
 ## Tests
-`npm run test:unit` and `npm run test:e2e` (README, "Running tests"). E2E runs only against the disposable stack in `docker-compose.test.yaml`; `e2e/global-setup.ts` refuses anything else. New tests use the `shop` fixture (`e2e/fixtures.ts`), which tags and removes what it creates.
+Tests written to verify a feature or bug fix are committed, not thrown away. `npm run test:unit` and `npm run test:e2e` (README, "Running tests"). E2E runs only against the disposable stack in `docker-compose.test.yaml`; `e2e/global-setup.ts` refuses anything else. New tests use the `shop` fixture (`e2e/fixtures.ts`), which tags and removes what it creates.
 
 ## Key files to know
 - `packages/shared/src/types.ts` — canonical type definitions for all domains
