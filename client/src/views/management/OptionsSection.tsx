@@ -312,6 +312,7 @@ const OptionsSection = ({ token }: { token: string }) => {
             onChange={(e) => setForm((f) => ({ ...f, nameRo: e.target.value }))}
           />
           {editing?.kind === "group" && (
+            // An ordered milk group must stay "pick one"; other ordered groups may still change rule.
             <TextField
               select label={t("management.options.rule")} value={form.rule} size="small"
               disabled={lockedGroup && form.replacesMilk}
