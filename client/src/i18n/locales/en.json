@@ -11,7 +11,9 @@
     "coffee": "Coffee",
     "other": "Other",
     "serverError": "Could not reach server",
-    "reconnected": "Reconnected — state refreshed"
+    "reconnected": "Reconnected — state refreshed",
+    "reorder": "Reorder: {{name}}",
+    "listChanged": "The list changed in the meantime. Please try again."
   },
   "status": {
     "PENDING": "Waiting",
@@ -49,7 +51,24 @@
     "notesPlaceholder": "Notes (e.g. oat milk, no sugar)",
     "placeOrder": "Place Order",
     "noOpenOrders": "No open orders",
-    "deliver": "Deliver"
+    "deliver": "Deliver",
+    "customize": "Edit {{item}}",
+    "applyTo": "Apply to {{count}} of {{total}}",
+    "applyFewer": "Fewer drinks",
+    "applyMore": "More drinks",
+    "soldOut": "Sold out",
+    "unavailable": "No longer offered",
+    "removedOptions": "No longer offered for this drink and will be removed on save: {{options}}",
+    "errors": {
+      "ITEM_UNAVAILABLE": "\"{{item}}\" is no longer available. Remove it from the order and try again.",
+      "TABLE_NOT_FOUND": "This table no longer exists.",
+      "OPTION_UNKNOWN": "An option on \"{{item}}\" no longer exists. Edit that line and try again.",
+      "OPTION_ARCHIVED": "\"{{option}}\" is no longer offered. Edit the \"{{item}}\" line and try again.",
+      "OPTION_SOLD_OUT": "\"{{option}}\" is sold out. Edit the \"{{item}}\" line and try again.",
+      "OPTION_NOT_FOR_DRINK": "\"{{option}}\" is not offered for \"{{item}}\". Edit that line and try again.",
+      "OPTION_ONE_PER_GROUP": "\"{{item}}\" has two options where only one is allowed (\"{{option}}\"). Edit that line and try again."
+    },
+    "applyHint": "Change an option or the note to apply it to only some drinks."
   },
   "management": {
     "title": "Management",
@@ -61,7 +80,8 @@
       "menu": "Menu",
       "tables": "Tables",
       "orders": "Orders",
-      "settings": "Settings"
+      "settings": "Settings",
+      "options": "Options"
     },
     "menu": {
       "title": "Menu",
@@ -73,7 +93,6 @@
       "editCategory": "Edit category",
       "addCategoryTitle": "Add category",
       "name": "Name",
-      "sortOrder": "Sort order",
       "editItem": "Edit item",
       "addItemTitle": "Add item",
       "description": "Description",
@@ -93,7 +112,11 @@
       "paused": "Paused",
       "deleteCategoryConfirm": "Delete category \"{{name}}\"? This is permanent.",
       "deleteItemConfirm": "Delete \"{{name}}\"? This is permanent.",
-      "deleteFailed": "Delete failed"
+      "deleteFailed": "Delete failed",
+      "optionGroups": "Option groups",
+      "noOptionGroups": "No option groups yet. Create them in the Options tab.",
+      "drinkOptionGroups": "Options shown for this item",
+      "drinkOptionGroupsHint": "Groups of the category. Untick to hide one for this item only."
     },
     "tables": {
       "title": "Tables",
@@ -198,6 +221,43 @@
       "fontSizeSmall": "Small",
       "fontSizesSaved": "Font sizes saved",
       "fontSizeInvalid": "Each value must be a positive integer"
+    },
+    "options": {
+      "title": "Drink options",
+      "addGroup": "Group",
+      "addOption": "Option",
+      "addGroupTitle": "Add option group",
+      "editGroup": "Edit group",
+      "addOptionTitle": "Add option",
+      "editOption": "Edit option",
+      "nameEn": "Name (English)",
+      "nameDe": "Name (German, optional)",
+      "nameRo": "Name (Romanian, optional)",
+      "renameHint": "Renaming is for wording only and also changes old orders. For a different thing, archive this one and create a new one.",
+      "rule": "Selection rule",
+      "pickOne": "Pick one",
+      "pickAny": "Pick any",
+      "effects": "Stock effect (optional)",
+      "replacesMilk": "Milk group: every option here is a milk type that replaces the drink's milk",
+      "extraEspresso": "Extra espresso portions",
+      "effectsLocked": "This option has been ordered, so its stock effect can no longer change.",
+      "available": "Available",
+      "soldOut": "Sold out",
+      "archive": "Archive",
+      "unarchive": "Unarchive",
+      "archived": "Archived",
+      "showArchived": "Show archived",
+      "usedBy": "Used by: {{categories}}",
+      "unused": "Not switched on for any category. Do this in the Menu tab, under \"Edit category\".",
+      "noGroups": "No option groups yet.",
+      "saveFailed": "Saving failed",
+      "milkGroup": "Milk group",
+      "milkLocked": "An option of this group has been ordered, so the milk setting can no longer change."
+    },
+    "milk": {
+      "conflict": "A drink can have only one milk group. These would get two: {{drinks}}.",
+      "hideOn": "Save, and hide \"{{group}}\" on these drinks",
+      "untickOne": "Untick one of the milk groups for this item."
     }
   }
 }

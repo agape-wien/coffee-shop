@@ -34,15 +34,19 @@ import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
 import AddIcon from '@mui/icons-material/Add'
+import { localizedName, type ManagedOptionGroup, type MilkConflict } from '@coffee/shared'
 import DeleteForeverIcon from '@mui/icons-material/DeleteForever'
 import EditIcon from '@mui/icons-material/Edit'
 import { apiFetch } from './apiHelper.js'
+import GroupCheckboxes from './GroupCheckboxes.js'
+import MilkConflictAlert from './MilkConflictAlert.js'
+import { SortableList, SortableRow } from './Sortable.js'
 
 interface Category {
   id: string
   name: string
-  sortOrder: number
   paused: boolean
+  optionGroupIds: string[]
   items: Item[]
 }
 
@@ -59,32 +63,36 @@ interface Item {
   composition: string | null
   imageUrl: string | null
   available: boolean
-  sortOrder: number
   type: 'COFFEE' | 'OTHER'
   ee: number
   me: number
   categoryId: string
   translations: ItemTranslation[]
+  excludedGroupIds: string[]
 }
 
-// sortOrder starts at 1, not 0 — non-technical staff expect counting to start at 1.
 const EMPTY_ITEM: Omit<Item, 'id' | 'categoryId'> = {
   name: '', description: '', composition: '', imageUrl: '', available: true,
-  sortOrder: 1, type: 'COFFEE', ee: 0, me: 0, translations: [],
+  type: 'COFFEE', ee: 0, me: 0, translations: [], excludedGroupIds: [],
 }
 
 type TranslationMap = Record<string, { description: string; composition: string }>
 const EMPTY_TRANSLATIONS: TranslationMap = { de: { description: '', composition: '' }, ro: { description: '', composition: '' } }
 
 export default function MenuSection({ token }: { token: string }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const lang = i18n.resolvedLanguage ?? 'en'
+  const [optionGroups, setOptionGroups] = useState<ManagedOptionGroup[]>([])
+  // Includes assignments to archived groups, which have no checkbox, so saving keeps them.
+  const [catGroups, setCatGroups] = useState<string[]>([])
+  // Why the server refused the category or item dialog's last save.
+  const [saveError, setSaveError] = useState<{ message?: string; milk?: MilkConflict }>({})
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
 
   // ── Category dialog ──
   const [catDialog, setCatDialog] = useState<{ open: boolean; editing: Category | null }>({ open: false, editing: null })
   const [catName, setCatName] = useState('')
-  const [catSort, setCatSort] = useState('0')
 
   // ── Item dialog ──
   const [itemDialog, setItemDialog] = useState<{ open: boolean; editing: Item | null; categoryId: string }>({
@@ -103,12 +111,19 @@ export default function MenuSection({ token }: { token: string }) {
     open: boolean; message: string; onConfirm: () => void; actionLabel: string; error: string; loading: boolean
   }>({ open: false, message: '', onConfirm: () => {}, actionLabel: '', error: '', loading: false })
 
+  const [orderError, setOrderError] = useState('')
+
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await apiFetch(token, '/api/v1/management/categories')
+      const [res, groupRes] = await Promise.all([
+        apiFetch(token, '/api/v1/management/categories'),
+        apiFetch(token, '/api/v1/management/option-groups'),
+      ])
       const json = await res.json() as { data?: Category[] }
       if (json.data) setCategories(json.data)
+      const groupJson = await groupRes.json() as { data?: ManagedOptionGroup[] }
+      if (groupJson.data) setOptionGroups(groupJson.data)
     } finally {
       setLoading(false)
     }
@@ -116,32 +131,75 @@ export default function MenuSection({ token }: { token: string }) {
 
   useEffect(() => { void load() }, [load])
 
+  // ── Drag and drop ──
+
+  // The new order is already on screen; load() afterwards restores the server's on failure.
+  const saveOrder = async (url: string, ids: string[]) => {
+    setOrderError('')
+    try {
+      const res = await apiFetch(token, url, { method: 'PUT', body: JSON.stringify({ ids }) })
+      if (!res.ok) {
+        const json = await res.json() as { error?: string; code?: string }
+        setOrderError(json.code === 'STALE_ORDER' ? t('common.listChanged') : json.error ?? t('management.options.saveFailed'))
+      }
+    } catch {
+      setOrderError(t('common.serverError'))
+    }
+    void load()
+  }
+
+  const inOrder = <T extends { id: string }>(list: T[], ids: string[]): T[] => ids.map((id) => list.find((x) => x.id === id)!)
+
+  const reorderCategories = (ids: string[]) => {
+    setCategories((all) => inOrder(all, ids))
+    void saveOrder('/api/v1/management/categories/order', ids)
+  }
+
+  const reorderItems = (categoryId: string, ids: string[]) => {
+    setCategories((all) => all.map((c) => c.id === categoryId ? { ...c, items: inOrder(c.items, ids) } : c))
+    void saveOrder(`/api/v1/management/categories/${categoryId}/items/order`, ids)
+  }
+
   // ── Category actions ──
 
   const openAddCategory = () => {
     setCatName('')
-    setCatSort('1')
+    setCatGroups([])
+    setSaveError({})
     setCatDialog({ open: true, editing: null })
   }
 
   const openEditCategory = (cat: Category) => {
     setCatName(cat.name)
-    setCatSort(String(cat.sortOrder))
+    setCatGroups(cat.optionGroupIds)
+    setSaveError({})
     setCatDialog({ open: true, editing: cat })
   }
 
-  const saveCategory = async () => {
-    const body = { name: catName.trim(), sortOrder: parseInt(catSort, 10) || 0 }
-    if (!body.name) return
-    if (catDialog.editing) {
-      await apiFetch(token, `/api/v1/management/categories/${catDialog.editing.id}`, {
-        method: 'PUT', body: JSON.stringify(body),
-      })
-    } else {
-      await apiFetch(token, '/api/v1/management/categories', {
-        method: 'POST', body: JSON.stringify(body),
-      })
+  // True on success. Otherwise the reason is kept for the open dialog.
+  const checkSaved = async (res: Response): Promise<boolean> => {
+    if (res.ok) {
+      setSaveError({})
+      return true
     }
+    const json = await res.json() as { error?: string; code?: string; details?: MilkConflict }
+    setSaveError(json.code === 'MILK_CONFLICT'
+      ? { milk: json.details }
+      : { message: json.error ?? t('management.options.saveFailed') })
+    return false
+  }
+
+  const saveCategory = async (hideOnConflict?: string) => {
+    const body = { name: catName.trim(), optionGroupIds: catGroups, hideOnConflict }
+    if (!body.name) return
+    const res = catDialog.editing
+      ? await apiFetch(token, `/api/v1/management/categories/${catDialog.editing.id}`, {
+          method: 'PUT', body: JSON.stringify(body),
+        })
+      : await apiFetch(token, '/api/v1/management/categories', {
+          method: 'POST', body: JSON.stringify(body),
+        })
+    if (!await checkSaved(res)) return
     setCatDialog({ open: false, editing: null })
     void load()
   }
@@ -174,13 +232,15 @@ export default function MenuSection({ token }: { token: string }) {
   // ── Item actions ──
 
   const openAddItem = (categoryId: string) => {
-    setItemForm({ ...EMPTY_ITEM, categoryId, sortOrder: 1 })
+    setSaveError({})
+    setItemForm({ ...EMPTY_ITEM, categoryId })
     setItemTranslations({ de: { description: '', composition: '' }, ro: { description: '', composition: '' } })
     setImageMode('url')
     setItemDialog({ open: true, editing: null, categoryId })
   }
 
   const openEditItem = (item: Item) => {
+    setSaveError({})
     setItemForm({ ...item })
     const trMap: TranslationMap = { de: { description: '', composition: '' }, ro: { description: '', composition: '' } }
     for (const tr of item.translations) {
@@ -221,14 +281,16 @@ export default function MenuSection({ token }: { token: string }) {
     }
     let itemId: string
     if (itemDialog.editing) {
-      await apiFetch(token, `/api/v1/management/items/${itemDialog.editing.id}`, {
+      const res = await apiFetch(token, `/api/v1/management/items/${itemDialog.editing.id}`, {
         method: 'PUT', body: JSON.stringify(body),
       })
+      if (!await checkSaved(res)) return
       itemId = itemDialog.editing.id
     } else {
       const res = await apiFetch(token, '/api/v1/management/items', {
         method: 'POST', body: JSON.stringify(body),
       })
+      if (!await checkSaved(res)) return
       const json = await res.json() as { data?: { id: string } }
       itemId = json.data?.id ?? ''
     }
@@ -273,6 +335,10 @@ export default function MenuSection({ token }: { token: string }) {
     })
   }
 
+  const activeGroups = optionGroups.filter((g) => !g.archived)
+  const itemCategory = categories.find((c) => c.id === itemForm.categoryId)
+  const itemGroups = activeGroups.filter((g) => itemCategory?.optionGroupIds.includes(g.id))
+
   if (loading && categories.length === 0) {
     return <Box sx={{ display: 'flex', justifyContent: 'center', pt: 6 }}><CircularProgress /></Box>
   }
@@ -284,8 +350,16 @@ export default function MenuSection({ token }: { token: string }) {
         <Button variant="contained" size="small" onClick={openAddCategory} startIcon={<AddIcon />}>{t('management.menu.addCategory')}</Button>
       </Box>
 
+      {orderError && <Alert severity="error" sx={{ mb: 2 }}>{orderError}</Alert>}
+
+      <SortableList ids={categories.map((c) => c.id)} onReorder={reorderCategories}>
       {categories.map((cat) => (
-        <Accordion key={cat.id} disableGutters>
+        <SortableRow key={cat.id} id={cat.id} label={t('common.reorder', { name: cat.name })}>
+        {(handle) => (
+        <Box data-testid="category-row" sx={{ display: 'flex', alignItems: 'flex-start' }}>
+        {/* Beside the accordion, not inside its summary, which is itself a button. */}
+        {handle}
+        <Accordion disableGutters sx={{ flex: 1, minWidth: 0 }}>
           <AccordionSummary>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 1 }}>
               <Typography fontWeight="bold" sx={{ opacity: cat.paused ? 0.5 : 1 }}>{cat.name}</Typography>
@@ -312,10 +386,14 @@ export default function MenuSection({ token }: { token: string }) {
           </AccordionSummary>
 
           <AccordionDetails sx={{ p: 0 }}>
+            <SortableList ids={cat.items.map((item) => item.id)} onReorder={(ids) => reorderItems(cat.id, ids)}>
             {cat.items.map((item, i) => (
-              <Box key={item.id}>
+              <SortableRow key={item.id} id={item.id} label={t('common.reorder', { name: item.name })}>
+              {(itemHandle) => (
+              <Box data-testid="item-row">
                 {i > 0 && <Divider />}
-                <Box sx={{ display: 'flex', alignItems: 'center', px: 2, py: 1, gap: 1 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', px: 1, py: 1, gap: 1 }}>
+                  {itemHandle}
                   <Switch
                     size="small"
                     checked={item.available}
@@ -342,13 +420,20 @@ export default function MenuSection({ token }: { token: string }) {
                   <IconButton size="small" onClick={() => void deleteItem(item)} color="error"><DeleteForeverIcon fontSize="small" /></IconButton>
                 </Box>
               </Box>
+              )}
+              </SortableRow>
             ))}
+            </SortableList>
             <Box sx={{ p: 1.5 }}>
               <Button size="small" onClick={() => openAddItem(cat.id)} startIcon={<AddIcon />}>{t('management.menu.addItem')}</Button>
             </Box>
           </AccordionDetails>
         </Accordion>
+        </Box>
+        )}
+        </SortableRow>
       ))}
+      </SortableList>
 
       {categories.length === 0 && !loading && (
         <Typography color="text.secondary" sx={{ mt: 4, textAlign: 'center' }}>
@@ -365,10 +450,15 @@ export default function MenuSection({ token }: { token: string }) {
             autoFocus fullWidth size="small"
             onKeyDown={(e) => { if (e.key === 'Enter') void saveCategory() }}
           />
-          <TextField
-            label={t('management.menu.sortOrder')} type="number" value={catSort}
-            onChange={(e) => setCatSort(e.target.value)} size="small" sx={{ width: 120 }}
+          <GroupCheckboxes
+            title={t('management.menu.optionGroups')}
+            empty={t('management.menu.noOptionGroups')}
+            groups={activeGroups.map((g) => ({ id: g.id, label: localizedName(g, lang) }))}
+            isChecked={(id) => catGroups.includes(id)}
+            onToggle={(id, checked) => setCatGroups((ids) => checked ? [...ids, id] : ids.filter((x) => x !== id))}
           />
+          {saveError.message && <Alert severity="error">{saveError.message}</Alert>}
+          {saveError.milk && <MilkConflictAlert conflict={saveError.milk} onHide={(id) => void saveCategory(id)} />}
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setCatDialog({ open: false, editing: null })}>{t('common.cancel')}</Button>
@@ -457,12 +547,27 @@ export default function MenuSection({ token }: { token: string }) {
                 {categories.map(c => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
               </Select>
             </FormControl>
-            <TextField label={t('management.menu.sortOrder')} type="number" value={itemForm.sortOrder} onChange={(e) => setItemForm(f => ({ ...f, sortOrder: parseInt(e.target.value, 10) || 0 }))} size="small" sx={{ width: 100 }} />
           </Box>
           <Box sx={{ display: 'flex', gap: 2 }}>
             <TextField label={t('management.menu.espressoPortions')} type="number" value={itemForm.ee} onChange={(e) => setItemForm(f => ({ ...f, ee: parseFloat(e.target.value) || 0 }))} size="small" sx={{ flex: 1 }} />
             <TextField label={t('management.menu.milkMl')} type="number" value={itemForm.me} onChange={(e) => setItemForm(f => ({ ...f, me: parseFloat(e.target.value) || 0 }))} size="small" sx={{ flex: 1 }} />
           </Box>
+
+          {itemGroups.length > 0 && (
+            <GroupCheckboxes
+              title={t('management.menu.drinkOptionGroups')}
+              hint={t('management.menu.drinkOptionGroupsHint')}
+              groups={itemGroups.map((g) => ({ id: g.id, label: localizedName(g, lang) }))}
+              isChecked={(id) => !itemForm.excludedGroupIds.includes(id)}
+              onToggle={(id, checked) => setItemForm(f => ({
+                ...f,
+                excludedGroupIds: checked ? f.excludedGroupIds.filter((x) => x !== id) : [...f.excludedGroupIds, id],
+              }))}
+            />
+          )}
+
+          {saveError.message && <Alert severity="error">{saveError.message}</Alert>}
+          {saveError.milk && <MilkConflictAlert conflict={saveError.milk} />}
 
           <Divider />
           <Typography variant="subtitle2" color="text.secondary">{t('management.menu.translations')}</Typography>

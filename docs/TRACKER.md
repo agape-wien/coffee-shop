@@ -8,29 +8,48 @@
 ## Current status
 
 **Phase:** Production feedback — items 1–10 done + polish pass done, items 11–13 queued  
-**Last updated:** 2026-06-17  
-**Active work:** Nothing in progress — session closed cleanly.
+**Last updated:** 2026-12-28  
+**Active work:** Drink options step one is on `dev`, not yet merged or deployed. Step two (statistics, stock effects in summaries) not started.
 
 ---
 
 ## Next up
 
-Work through these in order. Each is independent; no blockers between them.
+Work through these in order.
 
-1. **Item 11 — Per-device settings** (new `DeviceConfig` DB table + `PUT /api/v1/device-config/:deviceId`)
+1. **Check the drink options release on the Pi** — back up the database before the Pi's next boot (it pulls `main` and runs the migrations then). Afterwards create the option groups, switch them on per category, and try drag and drop and the note keyboard on a real tablet or phone (touch is only emulated in tests). Set the milk group and espresso portions correctly from the start: they lock after the first order.
+
+2. **Drink options, step two** — statistics per option / milk type, and use the milk group / `extraEspresso` in the order summaries.
+
+3. **Item 11 — Per-device settings** (new `DeviceConfig` DB table + `PUT /api/v1/device-config/:deviceId`)
    Depends on item 9 (font sizes in DB). UUID in localStorage identifies device. Settings modal (top-left button on every view) for font size, language, dark mode. Device values win over AdminConfig global defaults. Pickup language excluded from per-device override.
 
-2. **Item 12 — Table label on counter pickup badges** (`client/src/views/CounterView.tsx`)
+4. **Item 12 — Table label on counter pickup badges** (`client/src/views/CounterView.tsx`)
    For non-bar orders, append table label to the badge: `42 C · Table 4`. Requires threading `tableId` / `tableLabel` through to the `DonePart` interface. Bar orders unchanged. `/pickup` screen excluded.
 
-3. **Item 13 — Ready indicator on Open tab** (`client/src/views/order/CartPanel.tsx`)
+5. **Item 13 — Ready indicator on Open tab** (`client/src/views/order/CartPanel.tsx`)
    Coloured dot or badge on the Open tab when any open order for the current table has a DONE part. Clears when all DONE parts are delivered. The existing `order:updated` subscription already drives the state — no new socket work needed.
 
----
+### Open issues (noticed during the options work, not fixed)
+- No data-integrity audit has been run on the new write paths (options, ordering, drag and drop positions).
+- Deleting a drink that has orders fails silently: the server returns 404 and the UI ignores it (`management.ts`, `MenuSection.tsx`).
+- The Open tab does not re-join its live-update room after a reconnect (`CartPanel.tsx`).
+- `npm ci` reports 26 dependency vulnerabilities, 2 of them critical.
+- A red CI run does not stop the Pi from pulling `main`.
 
 ---
 
 ## Completed
+
+### Predefined drink options, step one ✅ (2026-12-28)
+- Option groups (pick one / pick any) and options with EN/DE/RO names, sold-out switch, archive/unarchive; new Management → Options tab
+- Groups switched on per category, per-drink exclusion; shared resolver `getDrinkOptionGroups()`
+- Ordering: option buttons in the cart line dialog, edit icon, "apply to X of Y" line splitting, live updates, rejected submit keeps the cart
+- Options shown on barista, counter, Open tab and order history
+- Migrations `20261228000000_add_drink_options` and `20261228100000_move_milk_flag_to_group`
+- Follow-up: milk effect moved from option to group (one milk group per drink); drag and drop ordering (`@dnd-kit`) replaces the sort number fields for groups and options
+- Categories and menu items use the same drag and drop; typed sort numbers are gone. Equal numbers left from before are shown by name and become unique with the next create, delete or drag in that list
+- E2E suite runs on its own stack (`docker-compose.test.yaml`); unit tests for the shared option logic (`npm run test:unit`)
 
 ### Planning
 - [x] Design principles and vision — `docs/SOUL.md`
@@ -552,6 +571,15 @@ Full task breakdown per phase: see `docs/PLANNING.md`
 | Dev schema management | `prisma db push` on container start | No migration files during early dev. Migrate to `prisma migrate dev` before schema stabilises and frontend work begins. |
 | Alpine + Prisma | `openssl` via apk + `linux-musl-openssl-3.0.x` binaryTarget | Alpine ships without OpenSSL; Prisma's query engine dynamically links against it. Both required — one without the other fails. |
 | Global design tokens | CSS custom properties in `client/src/index.css` consumed via `var(--token)` in MUI `sx` props | One-place change interface for font sizes, future colours. Dark mode will be added as a `[data-theme="dark"]` override block in the same file. No MUI theme changes needed for base token adjustments. |
+| Predefined drink options (reverses "use the notes field") | `OptionGroup` / `Option` tables; order lines reference option IDs. The notes field stays for one-offs | Recurring wishes (oat milk, cold milk, extra shot) had to be typed for every coffee, and free text can neither be counted nor marked sold out. This replaces the earlier stance that item notes cover all modifiers and that cart line grouping makes a modifiers system unnecessary. |
+| No name snapshot, archive instead of delete | Orders store option IDs only | Filtering stays by ID and a rename fixes wording everywhere, old orders included. The cost: renaming "Oat" to "Soy" would rewrite history, so the UI says to archive and create new instead. |
+| Options per category, exclusion per drink | No per-drink additions | Per-category setup is little maintenance; exclusion covers the odd drink that should not offer a group. |
+| Stock effects locked after first order | group `replacesMilk`, option `extraEspresso` | Step two will compute past consumption from them; editing later would silently change old figures. |
+| Milk effect on the group, one milk group per drink | `OptionGroup.replacesMilk`, `SINGLE` only | Per option it allowed two "replacing" choices on one drink, and a half-flagged Milk group. On the group, "which milk does this drink use" has exactly one answer. |
+| Drag and drop instead of sort numbers (groups, options) | `@dnd-kit`, server renumbers | Typed numbers allowed duplicates, whose order then silently fell back to the name. HTML5 drag events do not work with touch. |
+| Second migration instead of editing the first | `20261228100000` | The first one was already pushed; a database that had applied it through `migrate deploy` would never re-run an edited file. |
+| E2E tests on a disposable stack | `docker-compose.test.yaml`, guard in `e2e/global-setup.ts` (`/health` reports `e2e: true`) | The suite used to run against the dev server: it placed orders and reset the order counter there. Tests that also delete rows must be unable to reach real data. |
+| Option names as columns | `name`, `nameDe`, `nameRo` instead of a translation table like `MenuItemTranslation` | One short string per language, saved atomically with the row. |
 | Order-level notes removed | `Order.notes` dropped from UI, store, API, service, shared types, and DB column | Unnecessary complexity — item-level notes (`OrderItem.notes`) cover all real modifier use cases (milk type, temperature, extras). An order note had no defined recipient and would have required display space in every view. |
 | Collapsible item notes | Notes field hidden by default; tap item name to expand; collapses on blur if left empty | Keeps the cart compact for the common case (no modifiers). Staff who need notes tap the name; the field disappears if unused, leaving no visual noise. |
 | Cart line notes — `CartLineItem` component | Each cart line is its own component with local `showNotes` state | Avoids tracking a `Set<lineId>` of open states in the parent. Each line owns its own open/closed state independently. |

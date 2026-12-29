@@ -79,7 +79,12 @@ These are hard constraints, not preferences. Push back on any implementation tha
 ## Domain logic
 
 ### Cart line grouping (orderStore)
-Pressing a menu card increments the one `CartLine` for that item whose `notes === ''` (the accumulator line). Once notes are typed that line is locked, and the next press creates a new line. This enables "2× flat white cold milk + 1× flat white oat milk" without a modifiers system. The badge on the menu card sums across all lines for that item.
+Pressing a menu card increments the accumulator line: the `CartLine` for that item with no note **and** no options. A customized line is locked, so the next press creates a new line. Customizing fewer drinks than the line holds splits it. The badge on the menu card sums across all lines for that item.
+
+### Drink options
+Predefined modifiers live in option groups (`SINGLE` = pick one, `MULTI` = pick any), switched on per category; a drink can only opt out of a group. Which groups a drink shows is decided **only** by `getDrinkOptionGroups()` in `packages/shared/src/options.ts` (client dialog and server validation both use it). Groups and options are archived, never deleted: order lines reference them by ID with no name snapshot.
+
+A drink has at most one **milk group** (`OptionGroup.replacesMilk`, `SINGLE` only). Any management write that changes which groups a drink shows must run inside `withSingleMilkGroup()`. `sortOrder` of categories, menu items, groups and options is assigned by the server (unique within its list, changed by drag and drop, see `services/positions.ts`); never accept it from a client.
 
 ### Order number override
 When staff type a custom number before placing (for paper block changes mid-shift), the server upserts the daily counter to that value so auto-increment resumes from override+1. `GET /api/v1/orders/next-number` is read-only — it previews the next number but does not consume one.
@@ -165,6 +170,9 @@ This project is also a learning exercise. That changes how feedback works:
 - **No sugarcoating.** If something is wrong, say it's wrong. If a decision has a real downside, name the downside.
 - **Justify unconventional choices.** Whenever something non-standard is chosen, write the rationale in a code comment or in `docs/TRACKER.md`. Future sessions need to understand *why*, not just *what*.
 - **Push back on scope creep.** If a new idea conflicts with the design principles in the "Design principles" section above (speed, real conditions, failure visibility, progressive disclosure, real-time as feature), name the conflict.
+
+## Tests
+Tests written to verify a feature or bug fix are committed, not thrown away. `npm run test:unit` and `npm run test:e2e` (README, "Running tests"). E2E runs only against the disposable stack in `docker-compose.test.yaml`; `e2e/global-setup.ts` refuses anything else. New tests use the `shop` fixture (`e2e/fixtures.ts`), which tags and removes what it creates.
 
 ## Key files to know
 - `packages/shared/src/types.ts` — canonical type definitions for all domains

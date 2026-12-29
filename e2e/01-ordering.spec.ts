@@ -79,12 +79,12 @@ test('increase quantity, decrease quantity, and remove item from cart', async ({
   await expect(line.getByText('3')).toBeVisible()
 
   // Remove once → quantity 2
-  await line.getByRole('button').first().click()
+  await line.getByTestId('cart-minus').click()
   await expect(line.getByText('2')).toBeVisible()
 
   // Remove twice more → quantity 0 → line disappears
-  await line.getByRole('button').first().click()
-  await line.getByRole('button').first().click()
+  await line.getByTestId('cart-minus').click()
+  await line.getByTestId('cart-minus').click()
   await expect(line).not.toBeVisible()
 
   // Cart is empty — Place Order should be disabled

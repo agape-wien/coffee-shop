@@ -2,8 +2,9 @@
 // tableId always has a value — it defaults to BAR_TABLE_ID on mount and staff can change it.
 // QR mode overrides tableId via setTableId() after resolving the token.
 import { create } from 'zustand'
-import type { MenuItem } from '@coffee/shared'
+import type { DrinkOption, MenuItem, OrderRejectionCode } from '@coffee/shared'
 import { BAR_TABLE_ID } from '@coffee/shared'
+import { applyCustomization, isPlain, type CartLine } from './cartLines.js'
 
 // crypto.randomUUID() requires a secure context (HTTPS or localhost).
 // On plain HTTP over a local network IP the API is absent, so we fall back to
@@ -19,15 +20,20 @@ function newLineId(): string {
   })
 }
 
-// Each cart entry is a separate line, not just a quantity on a menu item.
-// This is intentional: the same item can appear multiple times with different notes
-// (e.g. two flat whites — one cold milk, one oat milk). lineId is a client-only UUID
-// used as the stable React key and store operation target. It is never sent to the server.
-export interface CartLine {
-  lineId: string
-  menuItem: MenuItem
-  quantity: number
-  notes: string
+export type { CartLine }
+
+const REJECTION_CODES: OrderRejectionCode[] = [
+  'ITEM_UNAVAILABLE', 'TABLE_NOT_FOUND', 'OPTION_UNKNOWN', 'OPTION_ARCHIVED',
+  'OPTION_SOLD_OUT', 'OPTION_NOT_FOR_DRINK', 'OPTION_ONE_PER_GROUP',
+]
+
+// Why the last submit failed. code is set when the server rejected the cart's content; the
+// names let the UI say which option or drink, in the viewer's language.
+export interface SubmitError {
+  message: string
+  code?: OrderRejectionCode
+  option?: DrinkOption
+  item?: string
 }
 
 interface OrderState {
@@ -38,12 +44,12 @@ interface OrderState {
   // mid-shift — overriding also resets the counter so auto-increment resumes from there).
   orderNumber: string
   submitting: boolean
-  submitError: string | null
+  submitError: SubmitError | null
 
   addItem: (item: MenuItem) => void
   removeItem: (lineId: string) => void
   setQuantity: (lineId: string, qty: number) => void
-  setItemNotes: (lineId: string, notes: string) => void
+  customizeLine: (lineId: string, notes: string, options: DrinkOption[], count: number) => void
   setTableId: (id: string) => void
   setOrderNumber: (n: string) => void
   submit: () => Promise<void>
@@ -59,10 +65,9 @@ export const useOrderStore = create<OrderState>((set, get) => ({
 
   addItem: (item) =>
     set((state) => {
-      // Find the accumulator line — the one line for this item with no notes.
-      // Lines with notes are locked: a menu card press never modifies them.
-      // Only one empty-notes line can exist per item at a time.
-      const accLine = state.cart.find((l) => l.menuItem.id === item.id && l.notes === '')
+      // Find the accumulator line — the line for this item with no notes and no options.
+      // Customized lines are locked: a menu card press never modifies them.
+      const accLine = state.cart.find((l) => l.menuItem.id === item.id && isPlain(l))
       if (accLine) {
         return {
           cart: state.cart.map((l) =>
@@ -73,7 +78,7 @@ export const useOrderStore = create<OrderState>((set, get) => ({
       return {
         cart: [
           ...state.cart,
-          { lineId: newLineId(), menuItem: item, quantity: 1, notes: '' },
+          { lineId: newLineId(), menuItem: item, quantity: 1, notes: '', options: [] },
         ],
       }
     }),
@@ -88,10 +93,12 @@ export const useOrderStore = create<OrderState>((set, get) => ({
     }))
   },
 
-  setItemNotes: (lineId, notes) =>
-    set((state) => ({
-      cart: state.cart.map((l) => l.lineId === lineId ? { ...l, notes } : l),
-    })),
+  // A dialog save: splits and merges lines as described in cartLines.ts.
+  customizeLine: (lineId, notes, options, count) =>
+    set((state) => {
+      const cart = applyCustomization(state.cart, lineId, notes, options, count, newLineId)
+      return cart === state.cart ? {} : { cart, submitError: null }
+    }),
 
   setTableId: (id) => set({ tableId: id }),
   setOrderNumber: (n) => set({ orderNumber: n }),
@@ -117,15 +124,33 @@ export const useOrderStore = create<OrderState>((set, get) => ({
             menuItemId: l.menuItem.id,
             quantity: l.quantity,
             ...(l.notes ? { notes: l.notes } : {}),
+            ...(l.options.length ? { optionIds: l.options.map((o) => o.id) } : {}),
           })),
         }),
       })
-      const json = await res.json() as { error?: string }
-      if (!res.ok) throw new Error(json.error ?? 'Failed to place order')
+      const json = await res.json() as {
+        error?: string
+        code?: OrderRejectionCode
+        details?: { optionId?: string; menuItemId?: string }
+      }
+      if (!res.ok) {
+        // The cart is left untouched so staff can fix the offending line and resubmit.
+        const line = cart.find((l) => l.menuItem.id === json.details?.menuItemId)
+        set({
+          submitting: false,
+          submitError: {
+            message: json.error ?? 'Failed to place order',
+            code: REJECTION_CODES.find((c) => c === json.code),
+            item: line?.menuItem.name,
+            option: cart.flatMap((l) => l.options).find((o) => o.id === json.details?.optionId),
+          },
+        })
+        return
+      }
       set({ submitting: false })
       get().resetCart()
     } catch (err) {
-      set({ submitting: false, submitError: err instanceof Error ? err.message : 'Unknown error' })
+      set({ submitting: false, submitError: { message: err instanceof Error ? err.message : 'Unknown error' } })
     }
   },
 

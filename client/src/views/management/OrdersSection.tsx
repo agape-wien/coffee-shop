@@ -40,11 +40,14 @@ import { DesktopDatePicker } from '@mui/x-date-pickers/DesktopDatePicker'
 import { DesktopTimePicker } from '@mui/x-date-pickers/DesktopTimePicker'
 import dayjs from 'dayjs'
 import { apiFetch } from './apiHelper.js'
+import OrderLine from '../../components/OrderLine.js'
+import type { OrderItemOption } from '@coffee/shared'
 
 interface OrderItem {
   id: string
   quantity: number
   notes: string | null
+  options: OrderItemOption[]
   menuItem: { id: string; name: string; type: string; ee: number; me: number }
 }
 
@@ -630,10 +633,7 @@ export default function OrdersSection({ token }: { token: string }) {
                 <Collapse in={expanded === order.id}>
                   <Box sx={{ px: 2, pb: 1.5, borderTop: 1, borderColor: 'divider', pt: 1 }}>
                     {order.items.map((item) => (
-                      <Typography key={item.id} variant="body2" color="text.secondary">
-                        {item.quantity}× {item.menuItem.name}
-                        {item.notes ? ` — ${item.notes}` : ''}
-                      </Typography>
+                      <OrderLine key={item.id} item={item} color="text.secondary" fontSize="0.875rem" />
                     ))}
                   </Box>
                 </Collapse>

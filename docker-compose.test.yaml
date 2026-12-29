@@ -1,0 +1,57 @@
+# Disposable stack for the e2e suite. It shares nothing with the dev stack: its own project name,
+# ports and an in-memory database that is rebuilt and re-seeded on every start. It reads no .env,
+# so no real password or secret ever reaches it, and mounts no uploads folder.
+# Start and stop it with `npm run test:e2e:up` / `npm run test:e2e:down` (see README).
+name: coffee-shop-e2e
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: coffee
+      POSTGRES_PASSWORD: coffee
+      POSTGRES_DB: coffee_e2e
+    # The tests connect directly, to create duplicate sort numbers and to clean up orders and
+    # options, which the API deliberately cannot delete. Loopback only.
+    ports:
+      - "127.0.0.1:5433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U coffee -d coffee_e2e"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile.dev
+    command: >
+      sh -c "npx prisma db push --schema=./server/prisma/schema.prisma &&
+      npm run db:seed --workspace=server &&
+      npx tsx server/src/index.ts"
+    environment:
+      DATABASE_URL: postgresql://coffee:coffee@db:5432/coffee_e2e
+      JWT_SECRET: e2e-only-secret
+      ADMIN_PASSWORD: e2e-admin-password
+      CLIENT_URL: "*"
+      NODE_ENV: development
+      PORT: 3001
+      # Makes /api/v1/health report e2e: true. The suite refuses to run without it.
+      E2E_TEST_INSTANCE: "true"
+    volumes:
+      - ./server/src:/app/server/src
+      - ./server/prisma:/app/server/prisma
+      - ./client:/app/client
+      - ./packages/shared/src:/app/packages/shared/src
+    ports:
+      - "127.0.0.1:3101:3001"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/api/v1/health"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+    depends_on:
+      db:
+        condition: service_healthy

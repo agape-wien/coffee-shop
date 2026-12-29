@@ -20,7 +20,7 @@ Shows all orders that have **other** (non-coffee) items in Pending or In Progres
 
 Each card shows:
 - Order number and table
-- List of other items (teas, cold drinks, food) with quantities and per-item notes
+- List of other items (teas, cold drinks, food) with quantities, chosen options and per-item notes
 - A status chip indicating the current state of the other part: **Pending** or **In Progress**
 - Time elapsed since the order was placed
 - Urgency border:

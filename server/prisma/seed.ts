@@ -12,7 +12,9 @@ async function main() {
 
   // Clear existing data in foreign-key order so constraints are never violated.
   // This is a dev-only reset — running the seed twice gives a clean slate.
-  await prisma.orderItem.deleteMany()
+  await prisma.orderItem.deleteMany() // cascades to OrderItemOption
+  await prisma.option.deleteMany()
+  await prisma.optionGroup.deleteMany()
   await prisma.order.deleteMany()
   await prisma.dailyCounter.deleteMany()
   await prisma.menuItem.deleteMany()
@@ -21,8 +23,8 @@ async function main() {
 
   // ── Categories ──────────────────────────────────────────────────────────────
 
-  const coffee = await prisma.category.create({ data: { name: 'Coffee', sortOrder: 0 } })
-  const other  = await prisma.category.create({ data: { name: 'Other',  sortOrder: 1 } })
+  const coffee = await prisma.category.create({ data: { name: 'Coffee', sortOrder: 1 } })
+  const other  = await prisma.category.create({ data: { name: 'Other',  sortOrder: 2 } })
 
   // ── Coffee items ─────────────────────────────────────────────────────────────
   // ee = espresso-equivalent portions (1 = one 7g dose / one shot)
@@ -34,43 +36,43 @@ async function main() {
         name: 'Espresso',
         description: 'Single shot — intense and concentrated',
         categoryId: coffee.id, type: ItemType.COFFEE,
-        ee: 1, me: 0, sortOrder: 0,
+        ee: 1, me: 0, sortOrder: 1,
       },
       {
         name: 'Doppio',
         description: 'Double espresso shot',
         categoryId: coffee.id, type: ItemType.COFFEE,
-        ee: 2, me: 0, sortOrder: 1,
+        ee: 2, me: 0, sortOrder: 2,
       },
       {
         name: 'Americano',
         description: 'Espresso lengthened with hot water',
         categoryId: coffee.id, type: ItemType.COFFEE,
-        ee: 1, me: 0, sortOrder: 2,
+        ee: 1, me: 0, sortOrder: 3,
       },
       {
         name: 'Cappuccino',
         description: 'Espresso with steamed milk and thick foam',
         categoryId: coffee.id, type: ItemType.COFFEE,
-        ee: 1, me: 120, sortOrder: 3,
+        ee: 1, me: 120, sortOrder: 4,
       },
       {
         name: 'Latte',
         description: 'Espresso with a generous pour of steamed milk',
         categoryId: coffee.id, type: ItemType.COFFEE,
-        ee: 1, me: 200, sortOrder: 4,
+        ee: 1, me: 200, sortOrder: 5,
       },
       {
         name: 'Flat White',
         description: 'Double ristretto with velvety microfoam',
         categoryId: coffee.id, type: ItemType.COFFEE,
-        ee: 2, me: 150, sortOrder: 5,
+        ee: 2, me: 150, sortOrder: 6,
       },
       {
         name: 'Macchiato',
         description: 'Espresso with a small mark of steamed milk',
         categoryId: coffee.id, type: ItemType.COFFEE,
-        ee: 1, me: 30, sortOrder: 6,
+        ee: 1, me: 30, sortOrder: 7,
       },
     ],
   })
@@ -83,31 +85,31 @@ async function main() {
         name: 'English Breakfast Tea',
         description: 'Classic black tea — milk served on the side',
         categoryId: other.id, type: ItemType.OTHER,
-        ee: 0, me: 0, sortOrder: 0,
+        ee: 0, me: 0, sortOrder: 1,
       },
       {
         name: 'Green Tea',
         description: 'Light and delicate',
         categoryId: other.id, type: ItemType.OTHER,
-        ee: 0, me: 0, sortOrder: 1,
+        ee: 0, me: 0, sortOrder: 2,
       },
       {
         name: 'Hot Chocolate',
         description: 'Rich cocoa with steamed milk',
         categoryId: other.id, type: ItemType.OTHER,
-        ee: 0, me: 200, sortOrder: 2,
+        ee: 0, me: 200, sortOrder: 3,
       },
       {
         name: 'Orange Juice',
         description: 'Freshly squeezed',
         categoryId: other.id, type: ItemType.OTHER,
-        ee: 0, me: 0, sortOrder: 3,
+        ee: 0, me: 0, sortOrder: 4,
       },
       {
         name: 'Sparkling Water',
         description: '330 ml bottle',
         categoryId: other.id, type: ItemType.OTHER,
-        ee: 0, me: 0, sortOrder: 4,
+        ee: 0, me: 0, sortOrder: 5,
       },
     ],
   })

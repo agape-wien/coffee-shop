@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect } from 'react'
 import Box from '@mui/material/Box'
 import CircularProgress from '@mui/material/CircularProgress'
 import Typography from '@mui/material/Typography'
@@ -9,6 +9,7 @@ import { useMenuStore, retryMenu } from '../stores/menuStore.js'
 import { useOrderStore } from '../stores/orderStore.js'
 import { useTable } from '../hooks/useTable.js'
 import { getSocket } from '../hooks/useSocket.js'
+import { useReconnect } from '../hooks/useReconnect.js'
 import MenuPanel from './order/MenuPanel.js'
 import CartPanel from './order/CartPanel.js'
 
@@ -31,6 +32,13 @@ export default function OrderView() {
       socket.emit('view:leave', { room: 'management' })
     }
   }, [setSnapshot])
+
+  // Room membership is lost when the server restarts or the connection drops. Re-join and
+  // re-fetch so sold-out and archived options still reach this screen afterwards.
+  useReconnect(useCallback(() => {
+    getSocket().emit('view:join', { room: 'management' })
+    void useMenuStore.getState().refresh()
+  }, []))
 
   // QR mode: lock the store's tableId to the resolved table
   useEffect(() => {

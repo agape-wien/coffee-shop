@@ -11,7 +11,9 @@
     "coffee": "Kaffee",
     "other": "Sonstiges",
     "serverError": "Server nicht erreichbar",
-    "reconnected": "Verbunden — Status aktualisiert"
+    "reconnected": "Verbunden — Status aktualisiert",
+    "reorder": "Verschieben: {{name}}",
+    "listChanged": "Die Liste wurde inzwischen geändert. Bitte erneut versuchen."
   },
   "status": {
     "PENDING": "Wartend",
@@ -49,7 +51,24 @@
     "notesPlaceholder": "Hinweise (z.B. Hafermilch, kein Zucker)",
     "placeOrder": "Bestellen",
     "noOpenOrders": "Keine offenen Bestellungen",
-    "deliver": "Liefern"
+    "deliver": "Liefern",
+    "customize": "{{item}} bearbeiten",
+    "applyTo": "Auf {{count}} von {{total}} anwenden",
+    "applyFewer": "Weniger Getränke",
+    "applyMore": "Mehr Getränke",
+    "soldOut": "Ausverkauft",
+    "unavailable": "Nicht mehr im Angebot",
+    "removedOptions": "Für dieses Getränk nicht mehr im Angebot, wird beim Speichern entfernt: {{options}}",
+    "errors": {
+      "ITEM_UNAVAILABLE": "\"{{item}}\" ist nicht mehr verfügbar. Bitte aus der Bestellung entfernen und erneut versuchen.",
+      "TABLE_NOT_FOUND": "Diesen Tisch gibt es nicht mehr.",
+      "OPTION_UNKNOWN": "Eine Option bei \"{{item}}\" existiert nicht mehr. Bitte die Zeile bearbeiten und erneut versuchen.",
+      "OPTION_ARCHIVED": "\"{{option}}\" wird nicht mehr angeboten. Bitte die Zeile \"{{item}}\" bearbeiten und erneut versuchen.",
+      "OPTION_SOLD_OUT": "\"{{option}}\" ist ausverkauft. Bitte die Zeile \"{{item}}\" bearbeiten und erneut versuchen.",
+      "OPTION_NOT_FOR_DRINK": "\"{{option}}\" wird für \"{{item}}\" nicht angeboten. Bitte die Zeile bearbeiten und erneut versuchen.",
+      "OPTION_ONE_PER_GROUP": "\"{{item}}\" hat zwei Optionen, wo nur eine erlaubt ist (\"{{option}}\"). Bitte die Zeile bearbeiten und erneut versuchen."
+    },
+    "applyHint": "Ändern Sie eine Option oder die Notiz, um sie nur auf einige Getränke anzuwenden."
   },
   "management": {
     "title": "Verwaltung",
@@ -61,7 +80,8 @@
       "menu": "Speisekarte",
       "tables": "Tische",
       "orders": "Bestellungen",
-      "settings": "Einstellungen"
+      "settings": "Einstellungen",
+      "options": "Optionen"
     },
     "menu": {
       "title": "Speisekarte",
@@ -73,7 +93,6 @@
       "editCategory": "Kategorie bearbeiten",
       "addCategoryTitle": "Kategorie hinzufügen",
       "name": "Name",
-      "sortOrder": "Sortierfolge",
       "editItem": "Artikel bearbeiten",
       "addItemTitle": "Artikel hinzufügen",
       "description": "Beschreibung",
@@ -93,7 +112,11 @@
       "paused": "Pausiert",
       "deleteCategoryConfirm": "Kategorie \"{{name}}\" löschen? Dies ist dauerhaft.",
       "deleteItemConfirm": "\"{{name}}\" löschen? Dies ist dauerhaft.",
-      "deleteFailed": "Löschen fehlgeschlagen"
+      "deleteFailed": "Löschen fehlgeschlagen",
+      "optionGroups": "Optionsgruppen",
+      "noOptionGroups": "Noch keine Optionsgruppen. Im Tab \"Optionen\" anlegen.",
+      "drinkOptionGroups": "Optionen für diesen Artikel",
+      "drinkOptionGroupsHint": "Gruppen der Kategorie. Haken entfernen, um eine nur für diesen Artikel auszublenden."
     },
     "tables": {
       "title": "Tische",
@@ -198,6 +221,43 @@
       "fontSizeSmall": "Klein",
       "fontSizesSaved": "Schriftgrößen gespeichert",
       "fontSizeInvalid": "Jeder Wert muss eine positive ganze Zahl sein"
+    },
+    "options": {
+      "title": "Getränkeoptionen",
+      "addGroup": "Gruppe",
+      "addOption": "Option",
+      "addGroupTitle": "Optionsgruppe hinzufügen",
+      "editGroup": "Gruppe bearbeiten",
+      "addOptionTitle": "Option hinzufügen",
+      "editOption": "Option bearbeiten",
+      "nameEn": "Name (Englisch)",
+      "nameDe": "Name (Deutsch, optional)",
+      "nameRo": "Name (Rumänisch, optional)",
+      "renameHint": "Umbenennen ist nur für die Formulierung gedacht und ändert auch alte Bestellungen. Für etwas anderes diesen Eintrag archivieren und einen neuen anlegen.",
+      "rule": "Auswahlregel",
+      "pickOne": "Eine auswählen",
+      "pickAny": "Beliebig viele",
+      "effects": "Lagerwirkung (optional)",
+      "replacesMilk": "Milchgruppe: jede Option hier ist eine Milchsorte, die die Milch des Getränks ersetzt",
+      "extraEspresso": "Zusätzliche Espresso-Portionen",
+      "effectsLocked": "Diese Option wurde schon bestellt, die Lagerwirkung kann nicht mehr geändert werden.",
+      "available": "Verfügbar",
+      "soldOut": "Ausverkauft",
+      "archive": "Archivieren",
+      "unarchive": "Wiederherstellen",
+      "archived": "Archiviert",
+      "showArchived": "Archivierte anzeigen",
+      "usedBy": "Verwendet von: {{categories}}",
+      "unused": "Für keine Kategorie eingeschaltet. Das geht im Tab \"Speisekarte\" unter \"Kategorie bearbeiten\".",
+      "noGroups": "Noch keine Optionsgruppen.",
+      "saveFailed": "Speichern fehlgeschlagen",
+      "milkGroup": "Milchgruppe",
+      "milkLocked": "Eine Option dieser Gruppe wurde schon bestellt, die Milcheinstellung kann nicht mehr geändert werden."
+    },
+    "milk": {
+      "conflict": "Ein Getränk kann nur eine Milchgruppe haben. Diese hätten zwei: {{drinks}}.",
+      "hideOn": "Speichern und \"{{group}}\" bei diesen Getränken ausblenden",
+      "untickOne": "Bitte bei diesem Artikel eine der Milchgruppen abwählen."
     }
   }
 }

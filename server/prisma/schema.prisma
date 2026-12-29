@@ -44,6 +44,7 @@ model Category {
   sortOrder Int        @default(0)
   paused    Boolean    @default(false)
   items     MenuItem[]
+  optionGroups CategoryOptionGroup[]
 }
 
 // ee: espresso-equivalent portions used per serving (supply tracking, not pricing)
@@ -65,6 +66,7 @@ model MenuItem {
   category     Category               @relation(fields: [categoryId], references: [id])
   orderItems   OrderItem[]
   translations MenuItemTranslation[]
+  excludedGroups MenuItemExcludedGroup[]
 }
 
 // Per-language overrides for description and composition on menu items.
@@ -84,6 +86,71 @@ model MenuItemTranslation {
 enum ItemType {
   COFFEE
   OTHER
+}
+
+// ─── Drink options ───────────────────────────────────────────────────────────
+
+// Predefined modifiers ("Milk": oat, lactose-free; "Extras": extra shot).
+// Groups and options are never hard-deleted: orders reference options by ID, so archivedAt
+// hides them from ordering while old orders keep resolving.
+// Translations are plain columns (not a translation table like MenuItemTranslation) because
+// a name is one short string per language and saves atomically with its row.
+model OptionGroup {
+  id         String                  @id @default(cuid())
+  name       String
+  nameDe     String?
+  nameRo     String?
+  rule       SelectionRule
+  sortOrder  Int                     @default(1)
+  archivedAt DateTime?
+  // Milk group: every option in it is a milk type that replaces the drink's milk. Only allowed
+  // for SINGLE groups, at most one per drink, and frozen once any of its options was ordered.
+  replacesMilk Boolean               @default(false)
+  options    Option[]
+  categories CategoryOptionGroup[]
+  exclusions MenuItemExcludedGroup[]
+}
+
+// SINGLE = pick at most one, MULTI = pick any number.
+enum SelectionRule {
+  SINGLE
+  MULTI
+}
+
+// extraEspresso is a stock effect. It is immutable once the option has been ordered (enforced
+// in the management API), so past orders keep their meaning. The milk effect sits on the group.
+model Option {
+  id            String            @id @default(cuid())
+  groupId       String
+  group         OptionGroup       @relation(fields: [groupId], references: [id])
+  name          String
+  nameDe        String?
+  nameRo        String?
+  sortOrder     Int               @default(1)
+  available     Boolean           @default(true) // false = temporarily sold out
+  archivedAt    DateTime?
+  extraEspresso Float             @default(0) // added espresso portions, same unit as MenuItem.ee
+  orderItems    OrderItemOption[]
+}
+
+// A group is switched on per category...
+model CategoryOptionGroup {
+  categoryId String
+  groupId    String
+  category   Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  group      OptionGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([categoryId, groupId])
+}
+
+// ...and a single drink can opt out of one. Exclusion only, there are no per-drink additions.
+model MenuItemExcludedGroup {
+  itemId  String
+  groupId String
+  item    MenuItem    @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  group   OptionGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([itemId, groupId])
 }
 
 // ─── Tables ──────────────────────────────────────────────────────────────────
@@ -150,6 +217,18 @@ model OrderItem {
   menuItem   MenuItem  @relation(fields: [menuItemId], references: [id])
   quantity   Int       @default(1)
   notes      String?
+  options    OrderItemOption[]
+}
+
+// Chosen options of an order line. Reference only, no name snapshot. Restrict on the option
+// side so an ordered option can never be deleted out from under history.
+model OrderItemOption {
+  orderItemId String
+  optionId    String
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  option      Option    @relation(fields: [optionId], references: [id])
+
+  @@id([orderItemId, optionId])
 }
 
 // Lifecycle of one part (coffee or other) of an order.

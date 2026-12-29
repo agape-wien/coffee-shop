@@ -22,7 +22,7 @@ Shows all coffee orders in **Pending** state — submitted but not yet started. 
 
 Each card shows:
 - Order number and table
-- List of coffee items with quantities and per-item notes (milk type, temperature, etc.)
+- List of coffee items with quantities, chosen options (bold, e.g. **Oat milk**) and per-item notes
 - Time elapsed since the order was placed
 - Urgency border:
   - **Amber** border: order has been waiting more than 5 minutes

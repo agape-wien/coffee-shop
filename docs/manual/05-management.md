@@ -29,11 +29,11 @@ Displays the full menu in a category accordion. Each category can be expanded to
 - Edit button
 - Delete button
 
-**Adding a category:** Click the **+ Category** button at the top of the tab. A dialog opens asking for name and sort order.
+**Adding a category:** Click the **+ Category** button at the top of the tab. A dialog opens asking for name and which option groups drinks of this category offer (see Options tab).
 
 **Editing a category:** Click the edit icon on the category row. Same dialog, pre-filled.
 
-**Sort order:** Controls the display sequence in the menu. Categories with lower sort order values appear first. New categories default to sort order 1.
+**Order:** drag the handle (six dots) beside a category, or beside an item inside it, to change the sequence on the ordering screen; it works with mouse and finger, and with the keyboard (focus the handle, Space, arrow keys, Space). New entries go to the end. An item moved to another category (in its edit dialog) goes to the end there.
 
 **Deleting a category:** Blocked if the category contains any items. The system returns a conflict error and the deletion does not proceed. Remove or move all items first.
 
@@ -62,8 +62,8 @@ Within each expanded category, items are listed as rows showing:
 | Type | COFFEE or OTHER — determines which kitchen screen handles the item |
 | EE (espresso equivalent) | Decimal; number of espresso portions per serving; used in order summary stats |
 | ME (milk equivalent, ml) | Decimal; milk per serving in ml; used in order summary stats |
-| Sort order | Controls display order within the category; defaults to 1 |
 | Available | Whether the item is shown on the ordering screen |
+| Options shown for this item | The category's option groups. Untick one to hide it for this drink only |
 
 **Editing an item:** Same dialog, pre-filled. All fields can be changed.
 
@@ -87,6 +87,25 @@ The item dialog has a Translations section below the main fields. Two languages 
 For each language, you can provide a translated description and/or composition. The English values (in the main fields) serve as the fallback for any language that has no translation row.
 
 Translations are saved after the main item is saved. If both fields for a language are left blank, no translation row is stored for that language — it falls back to English.
+
+---
+
+## Options tab
+
+Predefined choices for drinks, such as milk types or an extra shot.
+
+**Groups** have a name and a selection rule: **Pick one** (Milk, Temperature) or **Pick any** (Extras). **Options** belong to a group. Names are required in English; German and Romanian are optional and fall back to English.
+
+**Order:** drag the handle (six dots) to move a group, or an option within its group; this works with mouse and finger. With a keyboard: focus the handle, press Space, move with the arrow keys, press Space again. The order applies to the ordering screens immediately. New entries, and entries taken out of the archive, go to the end.
+
+A group appears on the order screen only after it is switched on for a category (Menu tab → Edit category) and has at least one option. Each group shows which categories use it.
+
+**Milk group:** a "pick one" group can be marked as a milk group. Every option in it then counts as a milk type that replaces the drink's normal milk (oat, soy, lactose-free). Keep choices that are not a kind of milk, such as cold or hot, in another group. A drink can have only **one** milk group. If a change would give drinks two, it is refused and lists them; in the category and option screens you can apply it and hide one of the two groups on those drinks, and in the item dialog you untick one.
+
+- **Sold out** (the switch on an option): temporary. The button stays visible but greyed out.
+- **Archive / Unarchive**: for groups and options no longer offered. Archived entries disappear from ordering, are listed here when **Show archived** is on, and old orders still show them. Nothing is ever deleted.
+- **Renaming** is for wording only and also changes what old orders show. For a different product, archive the old option and create a new one.
+- **Stock effect** (recorded, not yet used in the order summary): **Extra espresso portions** on an option is how many shots the choice adds on top of the drink's own (1 for "Extra shot"); the milk setting sits on the group. Both can no longer be changed once ordered.
 
 ---
 
@@ -165,7 +184,7 @@ A per-item breakdown table shows quantity, EE portions, and milk (L) for every i
 
 Each order row shows: order number, table, time placed, coffee status chip, other status chip (when present).
 
-**Expanding a row** reveals the full item list with quantities, notes, and the status of each part.
+**Expanding a row** reveals the full item list with quantities, chosen options and notes.
 
 Status chips use translated labels (not raw system values). An order with only coffee items has no "other" chip, and vice versa.
 
@@ -238,6 +257,13 @@ A text field for the base URL used when generating QR codes in the Tables tab. L
 |----------|----------------|
 | Log in with correct password | Management shell loads |
 | Log in with wrong password | Inline error shown; no navigation |
+| Mark an option sold out | Greyed out on open ordering screens immediately |
+| Archive an option | Gone from ordering; still shown on old orders |
+| Edit the stock effect of an ordered option or group | Field disabled |
+| Drag an option above another | New order on open ordering screens immediately |
+| Drag a category or item | New order on open ordering screens immediately; the selected tab stays selected |
+| Switch a second milk group on for a category with drinks | Refused, drinks listed |
+| Untick a group on a drink | That drink no longer offers it; others in the category do |
 | Toggle item availability off | Item disappears from ordering screen immediately |
 | Toggle item availability on | Item reappears on ordering screen immediately |
 | Pause a category | Entire category disappears from ordering screen; "Paused" chip shown in management |

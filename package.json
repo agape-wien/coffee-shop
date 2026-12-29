@@ -7,6 +7,10 @@
     "node": ">=25.9.0"
   },
   "scripts": {
+    "typecheck": "npm run build -w @coffee/shared && tsc --noEmit -p server && tsc --noEmit -p client && tsc --noEmit -p e2e",
+    "test:unit": "node --test packages/shared/test/options.test.ts client/test/cartLines.test.ts",
+    "test:e2e:up": "docker compose -f docker-compose.test.yaml up -d --build --wait",
+    "test:e2e:down": "docker compose -f docker-compose.test.yaml down",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui"
   },
